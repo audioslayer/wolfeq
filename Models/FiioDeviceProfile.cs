@@ -61,8 +61,13 @@ public sealed record FiioDeviceProfile(
     double ShelfQScale = 1.0,
     KtMicroOptions? KtMicro = null,
     // Wait after switching slot, before the first band is written.
-    int SelectSettleMs = 0)
+    int SelectSettleMs = 0,
+    // Other USB product IDs the same device shows up as (KA15 in UAC 1.0 mode is 0x0103).
+    IReadOnlyList<ushort>? AlternateProductIds = null)
 {
+    public bool HasProductId(ushort? productId)
+        => productId is ushort id && (ProductId == id || AlternateProductIds?.Contains(id) == true);
+
     public bool HasNoPreamp => UsesDspSerial || KtMicro is not null;
 
     public double QScale(EqFilterType type) => type switch
@@ -419,7 +424,8 @@ public static class FiioDeviceProfiles
         PreampCeilingDb: 0.0,
         SupportsEqSwitchRead: false,
         SaveSettleMs: 2000,
-        ShelfQScale: Sqrt2);
+        ShelfQScale: Sqrt2,
+        AlternateProductIds: [0x0103]);
 
     public static readonly FiioDeviceProfile Ka17 = new(
         Id: "fiio-ka17",
@@ -819,7 +825,7 @@ public static class FiioDeviceProfiles
     public static FiioDeviceProfile? Match(ushort? productId, string? productName, int? interfaceNumber)
     {
         var productMatch = All.FirstOrDefault(profile =>
-            profile.ProductId is ushort expectedProductId && productId == expectedProductId);
+            profile.HasProductId(productId));
         if (productMatch is not null)
         {
             return productMatch;

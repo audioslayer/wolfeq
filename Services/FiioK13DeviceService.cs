@@ -55,7 +55,16 @@ public sealed partial class FiioK13DeviceService
     private IReadOnlyList<HidDeviceCandidate> RestrictToSelectedDevice(IReadOnlyList<HidDeviceCandidate> candidates)
     {
         if (!string.IsNullOrEmpty(SelectedDevicePath))
-            return candidates.Where(c => string.Equals(c.DevicePath, SelectedDevicePath, StringComparison.OrdinalIgnoreCase)).ToArray();
+        {
+            var exact = candidates.Where(c => string.Equals(c.DevicePath, SelectedDevicePath, StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (exact.Length > 0) return exact;
+            // The saved unit is gone but the same model is plugged in under a new path (e.g. KA15 in the other UAC mode).
+            var moved = GetSelectableDevices(candidates)
+                .Where(c => DeviceBindingSettings.IsSameModelOnNewPath(SelectedDevicePath, c.DevicePath)).ToArray();
+            return moved.Length == 1
+                ? candidates.Where(c => string.Equals(c.DevicePath, moved[0].DevicePath, StringComparison.OrdinalIgnoreCase)).ToArray()
+                : exact;
+        }
         var available = GetSelectableDevices(candidates);
         // Ambiguous discovery must never choose a different physical unit by enumeration order.
         return available.Count == 1 ? available : Array.Empty<HidDeviceCandidate>();
@@ -1408,8 +1417,8 @@ public sealed partial class FiioK13DeviceService
         => candidates
             .Where(candidate =>
                 IsSupportedHidDevice(candidate) &&
-                (profile.ProductId is ushort expectedProductId
-                    ? candidate.ProductId == expectedProductId
+                (profile.ProductId is not null
+                    ? profile.HasProductId(candidate.ProductId)
                     : FiioDeviceProfiles.ProductNameMatches(profile, candidate.Product)) &&
                 (profile.HidInterfaceNumber is null || candidate.InterfaceNumber == profile.HidInterfaceNumber) &&
                 (profile.KtMicro is not { } ktMicro || (candidate.VendorId == ktMicro.VendorId && candidate.ProductId == ktMicro.ProductId
@@ -1417,7 +1426,7 @@ public sealed partial class FiioK13DeviceService
                 (profile.WalkPlay is null || candidate is { VendorId: 0x3302, InputReportLength: WalkPlayCodec.ReportSize, OutputReportLength: WalkPlayCodec.ReportSize }) &&
                 // Serial devices are only identified over HID, never driven by it.
                 (profile.UsesDspSerial || (candidate.InputReportLength > 0 && candidate.OutputReportLength > 0)))
-            .OrderByDescending(candidate => candidate.ProductId == profile.ProductId)
+            .OrderByDescending(candidate => profile.HasProductId(candidate.ProductId))
             .ThenByDescending(candidate => FiioDeviceProfiles.ProductNameMatches(profile, candidate.Product))
             .ThenByDescending(candidate => profile.HidInterfaceNumber is not null && candidate.InterfaceNumber == profile.HidInterfaceNumber)
             .ThenByDescending(candidate => candidate.InputReportLength == 33 && candidate.OutputReportLength == 33)
@@ -1969,6 +1978,41 @@ public sealed partial class FiioK13DeviceService
         return unchecked((sbyte)data[0]);
     }
 
+    /// <summary>KA15 only: switches the USB audio class (1 = UAC 1.0, 2 = UAC 2.0) with one guarded SET to command 0x20. The device re-enumerates under a new USB ID.</summary>
+    public async Task<string> SetKa15UacModeAsync(int uacMode, CancellationToken cancellationToken = default)
+    {
+        if (uacMode is not (1 or 2))
+        {
+            throw new ArgumentOutOfRangeException(nameof(uacMode), "UAC mode must be 1 or 2.");
+        }
+
+        var profile = SelectedProfile;
+        if (profile.Id != FiioDeviceProfiles.Ka15.Id)
+        {
+            throw new InvalidOperationException("The UAC mode switch is only available for the FiiO KA15.");
+        }
+
+        var transportLog = new List<string>
+        {
+            $"UAC mode switch: one SET packet to command 0x20 (UAC {uacMode}.0). Nothing else is written."
+        };
+        var (stream, inputReportLength, outputReportLength, _) =
+            await OpenSelectedHidAsync("UAC mode switch", transportLog, cancellationToken).ConfigureAwait(false);
+        await using (stream.ConfigureAwait(false))
+        {
+            await SendSetOnlyAsync(
+                stream,
+                inputReportLength,
+                outputReportLength,
+                CmdUacMode,
+                [(byte)(uacMode == 2 ? 0x01 : 0x00)],
+                transportLog,
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        return $"KA15 switched to UAC {uacMode}.0. It reconnects to Windows under a new USB ID in a few seconds.";
+    }
+
     private static byte[] BuildGetPacket(byte command, byte[] data)
     {
         if (data.Length > byte.MaxValue)
@@ -2110,6 +2154,7 @@ public sealed partial class FiioK13DeviceService
     private const byte Stop = 0xEE;
     private const byte CmdEqBandItem = 0x15;
     private const byte CmdEqPreset = 0x16;
+    private const byte CmdUacMode = 0x20;
     private const byte CmdEqGlobalGain = 0x17;
     private const byte CmdEqCount = 0x18;
     private const byte CmdEqSwitch = 0x1A;

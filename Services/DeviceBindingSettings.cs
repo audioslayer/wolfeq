@@ -38,8 +38,16 @@ public sealed class DeviceBindingSettings
             var match = Regex.Match(path, $@"[#&]{key}_?([0-9a-f]+)(?=[#&])", RegexOptions.IgnoreCase);
             return match.Success ? match.Groups[1].Value.ToUpperInvariant() : null;
         }
+        // The KA15 changes its USB ID with the UAC mode (0103 = UAC 1.0, 0104 = UAC 2.0). Same unit, so treat as one model.
+        static string? ModelPid(string path)
+        {
+            var pid = Part(path, "pid");
+            return pid == "0103" && Part(path, "vid") == "2972" ? "0104" : pid;
+        }
         return Part(oldPath, "vid") is not null && Part(oldPath, "pid") is not null
-            && new[] { "vid", "pid", "mi", "col" }.All(key => Part(oldPath, key) == Part(newPath, key));
+            && Part(oldPath, "vid") == Part(newPath, "vid")
+            && ModelPid(oldPath) == ModelPid(newPath)
+            && new[] { "mi", "col" }.All(key => Part(oldPath, key) == Part(newPath, key));
     }
 
     public static DeviceBindingSettings Load()

@@ -139,7 +139,11 @@ public sealed partial class MainViewModel
                 continue;
             }
 
-            var isBound = string.Equals(candidate.DevicePath, boundUsbPath, StringComparison.OrdinalIgnoreCase);
+            // Same unit under a changed path (e.g. KA15 switching UAC mode, 0103 <-> 0104) while the saved path is no longer plugged in.
+            var isBound = string.Equals(candidate.DevicePath, boundUsbPath, StringComparison.OrdinalIgnoreCase)
+                || (DeviceBindingSettings.IsSameModelOnNewPath(boundUsbPath, candidate.DevicePath)
+                    && !usbCandidates.Any(c => string.Equals(c.DevicePath, boundUsbPath, StringComparison.OrdinalIgnoreCase))
+                    && usbCandidates.Count(c => DeviceBindingSettings.IsSameModelOnNewPath(boundUsbPath, c.DevicePath)) == 1);
             var isCurrent = !isSystemEq && isBound && currentProfile.Id == profile.Id;
             var subtitle = isCurrent && isConnected
                 ? "Connected · USB"

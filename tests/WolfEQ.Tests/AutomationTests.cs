@@ -72,6 +72,27 @@ public sealed class AutomationTests
         Assert.Equal(value.ToLowerInvariant(), AutomationRequest.Parse(["--system-eq", "bypass", value]).SystemEqBypass);
     }
 
+    [Theory]
+    [InlineData("1", 1)]
+    [InlineData("2", 2)]
+    public void UacArgumentIsParsed(string value, int expected)
+        => Assert.Equal(expected, AutomationRequest.Parse(["--uac", value]).Uac);
+
+    [Fact]
+    public void UacArgumentIsValidated()
+    {
+        Assert.Throws<ArgumentException>(() => AutomationRequest.Parse(["--uac", "3"]));
+        Assert.Throws<ArgumentException>(() => AutomationRequest.Parse(["--uac", "1", "--slot", "1"]));
+    }
+
+    [Fact]
+    public void Ka15MatchesBothUacProductIds()
+    {
+        Assert.Same(FiioDeviceProfiles.Ka15, FiioDeviceProfiles.Match(0x0104, "FIIO KA15", 0));
+        Assert.Same(FiioDeviceProfiles.Ka15, FiioDeviceProfiles.Match(0x0103, "FIIO KA15", 0));
+        Assert.Same(FiioDeviceProfiles.Ka15, FiioDeviceProfiles.Match(0x0103, null, 0));
+    }
+
     [Fact]
     public void SystemEqArgumentsAreValidated()
     {

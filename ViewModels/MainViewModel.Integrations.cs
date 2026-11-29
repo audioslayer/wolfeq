@@ -449,6 +449,19 @@ public sealed partial class MainViewModel
                 .Select(d => $"{d.Product}: {d.DevicePath}")));
         }
         if (request.SystemEqBypass is not null || request.PresetName is not null) return await ExecuteSystemEqAutomationAsync(request);
+        if (request.Uac is int uacMode)
+        {
+            if (_integrationBusy || IsDeviceBusy)
+                return new(3, "UAC mode unchanged: device busy.");
+            // A throwaway service: the saved connection can point at the old USB path, which changes with the mode.
+            var uacService = new FiioK13DeviceService();
+            var uacScan = await uacService.DetectUsbAsync();
+            if (uacScan.MatchedProfile is not { } uacProfile || uacProfile.Id != WolfEQ.Models.FiioDeviceProfiles.Ka15.Id)
+                return new(1, "No FiiO KA15 found. The UAC switch only works on the KA15.");
+            uacService.SelectedProfile = uacProfile;
+            try { return new(0, await uacService.SetKa15UacModeAsync(uacMode)); }
+            catch (Exception ex) { return new(1, $"UAC switch failed: {ex.Message}"); }
+        }
         if (request.Slot is null) return new(0, "WolfEQ is running.");
         if (IsSystemEqSelected)
             return new(1, "USER slots are not available in Software EQ mode. Use --preset or --system-eq-bypass instead.");

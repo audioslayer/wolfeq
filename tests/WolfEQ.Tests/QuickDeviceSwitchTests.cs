@@ -74,6 +74,9 @@ public sealed class QuickDeviceSwitchTests : IDisposable
     [InlineData(OldPath, OldPath, false)]
     [InlineData(OldPath, @"\\?\hid#vid_2972&pid_0104&mi_03&col01#9&1&0&0000#{4d1e55b2}", false)]
     [InlineData(OldPath, @"\\?\hid#vid_2972&pid_0120&mi_03&col02#9&1&0&0001#{4d1e55b2}", false)]
+    [InlineData(@"\\?\hid#vid_2972&pid_0103&mi_03&col01#9&1&0&0000#{4d1e55b2}", @"\\?\hid#vid_2972&pid_0104&mi_03&col01#9&2&0&0000#{4d1e55b2}", true)]
+    [InlineData(@"\\?\hid#vid_2972&pid_0104&mi_03&col01#9&2&0&0000#{4d1e55b2}", @"\\?\hid#vid_2972&pid_0103&mi_03&col01#9&1&0&0000#{4d1e55b2}", true)]
+    [InlineData(@"\\?\hid#vid_2972&pid_0103&mi_03&col01#9&1&0&0000#{4d1e55b2}", @"\\?\hid#vid_2972&pid_0120&mi_03&col01#9&2&0&0000#{4d1e55b2}", false)]
     [InlineData(null, NewPath, false)]
     public void RecognisesTheSameModelOnANewPath(string? before, string after, bool same)
         => Assert.Equal(same, DeviceBindingSettings.IsSameModelOnNewPath(before, after));
