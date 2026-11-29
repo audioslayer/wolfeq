@@ -81,6 +81,21 @@ public sealed class QuickDeviceSwitchTests : IDisposable
     public void RecognisesTheSameModelOnANewPath(string? before, string after, bool same)
         => Assert.Equal(same, DeviceBindingSettings.IsSameModelOnNewPath(before, after));
 
+    [Fact]
+    public void EveryAlternateProductIdCountsAsTheSameUnit()
+    {
+        foreach (var profile in FiioDeviceProfiles.All.Where(p => p.ProductId is not null && p.AlternateProductIds is { Count: > 0 }))
+        {
+            foreach (var alternate in profile.AlternateProductIds!)
+            {
+                var primaryPath = $@"\\?\hid#vid_2972&pid_{profile.ProductId:x4}&mi_00#a&1&0&0000#{{4d1e55b2}}";
+                var alternatePath = $@"\\?\hid#vid_2972&pid_{alternate:x4}&mi_00#a&2&0&0000#{{4d1e55b2}}";
+                Assert.True(DeviceBindingSettings.IsSameModelOnNewPath(primaryPath, alternatePath), profile.DisplayName);
+                Assert.True(DeviceBindingSettings.IsSameModelOnNewPath(alternatePath, primaryPath), profile.DisplayName);
+            }
+        }
+    }
+
     [Theory]
     [InlineData(false, true)]
     [InlineData(true, false)]
