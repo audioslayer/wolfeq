@@ -7,6 +7,8 @@
 - 🔀 **KA15 UAC 1.0 and 2.0** — The FiiO KA15 is now found in both modes (USB IDs 0103 and 0104), and WolfEQ treats them as the same device. It auto-connects at startup in either mode, keeps your slot names when the mode changes, and shows the right status in the device list.
 - ⌨️ **`--uac 1` / `--uac 2`** — Command line option that switches a connected KA15 between UAC 1.0 and UAC 2.0.
 
+- 🔌 **Unplug detection** — If a USB device disappears while WolfEQ is open, it shows "Reconnecting..." for a few seconds, then "Disconnected", and reconnects by itself when the device is back.
+
 Thanks to con for testing several builds.
 
 ## v1.1.0 — Setup wizard and 6 more devices

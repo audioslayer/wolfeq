@@ -325,6 +325,7 @@ public sealed partial class MainViewModel
             SelectedBluetoothDevice = new(address, _binding.BluetoothName, 0);
             BluetoothDevices.Add(SelectedBluetoothDevice);
         }
+        StartDeviceWatch();
     }
 
     private void ApplyBinding()
