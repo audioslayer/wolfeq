@@ -80,6 +80,8 @@ public sealed partial class FiioK13DeviceService
             report.AppendLine($"Diagnostic error: {ex.GetType().Name}: {ex.Message}");
         }
 
+        AppendFiioUsbDevices(report);
+
         report.AppendLine();
         report.AppendLine("USB serial ports (listed only, never opened):");
         var ports = FindUsbSerialPorts();
@@ -90,6 +92,35 @@ public sealed partial class FiioK13DeviceService
 
         if (ports.Count == 0) report.AppendLine("    none");
         return report.ToString();
+    }
+
+    // K15 can show a USB device with no HID interface, so list what Windows has registered under FiiO's vendor ID.
+    private static void AppendFiioUsbDevices(StringBuilder report)
+    {
+        report.AppendLine();
+        report.AppendLine("Build: K15 test round 3");
+        report.AppendLine("FiiO USB devices (registry):");
+        try
+        {
+            using var usb = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\USB");
+            var found = 0;
+            foreach (var id in usb?.GetSubKeyNames() ?? [])
+            {
+                if (!id.StartsWith("VID_2972", StringComparison.OrdinalIgnoreCase)) continue;
+                using var device = usb!.OpenSubKey(id);
+                foreach (var instance in device?.GetSubKeyNames() ?? [])
+                {
+                    found++;
+                    report.AppendLine($"    USB\\{id}\\{instance} present={IsDevicePresent($@"USB\{id}\{instance}")}");
+                }
+            }
+
+            if (found == 0) report.AppendLine("    none");
+        }
+        catch (Exception ex)
+        {
+            report.AppendLine($"    could not read: {ex.GetType().Name}: {ex.Message}");
+        }
     }
 
     private static void AppendCandidate(StringBuilder report, int number, HidDeviceCandidate device)
