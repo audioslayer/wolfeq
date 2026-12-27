@@ -61,6 +61,7 @@ public partial class App : Application
                     var viewModel = _viewModel;
                     _devMode = DevModeServer.Start(window, () => viewModel.Status);
                 }
+                _ = _viewModel.CheckForUpdatesQuietlyAsync();
                 await _viewModel.AutoConnectAndReadDeviceAsync();
                 _ready.TrySetResult();
                 if (_viewModel.ShouldOfferSetup && window.IsVisible) window.OpenSetupWizard();

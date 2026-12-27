@@ -45,6 +45,19 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <ToggleButton x:Name="LibraryHeaderButton" shell:WindowChrome.IsHitTestVisibleInChrome="True" Style="{StaticResource HeaderNavToggle}" Click="LibraryHeaderButton_Click" ToolTip="Your saved presets and online EQs" AutomationProperties.Name="Library"><StackPanel Orientation="Horizontal"><controls:PhosphorIcon IconName="Folder" IconSize="20" IconBrush="{DynamicResource WolfGreenBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Library" FontSize="13" VerticalAlignment="Center"/></StackPanel></ToggleButton>
                     <ToggleButton x:Name="SettingsHeaderButton" shell:WindowChrome.IsHitTestVisibleInChrome="True" Style="{StaticResource HeaderNavToggle}" Click="SettingsHeaderButton_Click" ToolTip="Device, sound, lights and shortcuts" AutomationProperties.Name="Settings"><StackPanel Orientation="Horizontal"><controls:PhosphorIcon IconName="Gear" IconSize="20" IconBrush="{DynamicResource WolfGreenBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Settings" FontSize="13" VerticalAlignment="Center"/></StackPanel></ToggleButton>
+                    <Button x:Name="VersionHeaderButton" shell:WindowChrome.IsHitTestVisibleInChrome="True" Command="{Binding CheckForUpdatesCommand}" ToolTip="{Binding HeaderVersionToolTip}" AutomationProperties.Name="{Binding HeaderVersionText}" Width="Auto" Padding="0" FontSize="12" Margin="10,0,0,0">
+                        <TextBlock Text="{Binding HeaderVersionText}" FontSize="12" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource HeaderHistoryButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasUpdateAvailable}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource WolfGreenBrush}"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                     <StackPanel x:Name="WindowControls" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
                     <Button Content="&#x2014;" shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Minimize" Style="{StaticResource MacWindowMinimizeButton}" Click="MinimizeWindow_Click" ToolTip="Minimize"/>
                     <Button Content="&#x2922;" shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Maximize or restore" Style="{StaticResource MacWindowMaximizeButton}" Click="MaximizeRestoreWindow_Click" ToolTip="Maximize / Restore"/>

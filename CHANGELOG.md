@@ -13,6 +13,12 @@
 
 - 📦 **Smaller device pictures.**
 
+- ⬆️ **Version and updates in the header** — The top right corner shows your version. WolfEQ checks GitHub when it starts and shows "Update available" when there is a newer release. Click it to update.
+
+### 🐞 Fixed
+
+- 🛡️ **Wrong model selected** — If the model picked in Settings was not the one plugged in, WolfEQ still showed "Connected" and could read or save EQ with the wrong filter widths. It now stops and tells you which model is connected.
+
 Thanks to con for testing several builds, and to 7idge for testing the K15.
 
 ## v1.1.0 — Setup wizard and 6 more devices

@@ -50,7 +50,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private string _githubProfileSearchText = "Ananda";
     private string _githubProfileStatus = "Type a headphone name and press Search.";
     private string _connectionText = "Disconnected";
-    private string _updateStatus = "Updates are checked from GitHub Releases when you ask.";
+    private string _updateStatus = "Updates are checked from GitHub Releases when WolfEQ starts.";
     private string _windowsAudioCurrentFormat = "Not checked";
     private string _windowsAudioFormatStatus = "Expand this section to scan the default output.";
     private bool _isDeviceConnected;
@@ -1427,22 +1427,24 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     private async Task CheckForUpdatesAsync()
     {
+        SetHeaderVersionNote("Checking...");
         UpdateStatus = "Checking GitHub Releases...";
         Status = UpdateStatus;
         AddLog(UpdateStatus);
 
         try
         {
-            var update = await AppUpdateService.CheckForUpdateAsync();
+            var update = await FindUpdateAsync();
+            SetHeaderVersionNote(null);
+            SetAvailableUpdate(update);
             if (update is null)
             {
-                UpdateStatus = "WolfEQ is up to date.";
+                _ = ShowBriefHeaderVersionNoteAsync("Up to date");
                 Status = UpdateStatus;
                 AddLog(UpdateStatus);
                 return;
             }
 
-            UpdateStatus = $"WolfEQ {update.Tag} is available.";
             Status = UpdateStatus;
             AddLog(UpdateStatus);
 
@@ -1463,17 +1465,20 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             }
 
             UpdateStatus = "Downloading update...";
+            SetHeaderVersionNote("Downloading...");
             await AppUpdateService.DownloadAndInstallAsync(update, progress =>
             {
                 Application.Current.Dispatcher.Invoke(() =>
                 {
                     UpdateStatus = $"Downloading... {progress}%";
+                    SetHeaderVersionNote(UpdateStatus);
                 });
             });
         }
         catch (Exception ex)
         {
             UpdateStatus = $"Update check failed: {ex.Message}";
+            _ = ShowBriefHeaderVersionNoteAsync("Update failed");
             Status = UpdateStatus;
             AddLog(Status);
         }
