@@ -221,7 +221,7 @@ Results are also written to `%LOCALAPPDATA%\WolfEQ\automation-result.json`. Use 
 **Live sync** plays your edits on the device as you make them. On the others, choose **Write** to save your EQ to a slot.
 
 - For full Windows audio format support, set the K13 to **UAC2.0** mode. With EQ on, FiiO limits the K13 R2R to PCM 192 kHz / 24-bit, turns MQA off, and can briefly reconnect USB when you switch EQ.
-- The K17 R2R, K17 and K19 need a second USB cable from their rear RS232 port. They have no preamp, so WolfEQ tells you how far to turn the volume down. The K15 is experimental and also needs its USB serial port connected. The K11 R2R is not supported yet.
+- The K17 R2R, K17 and K19 need a second USB cable from their rear RS232 port. They have no preamp, so WolfEQ tells you how far to turn the volume down. The K15 is experimental and takes its EQ through its USB serial port (USB audio is optional). The K11 R2R is not supported yet.
 - **Experimental** devices are built from published work and not yet tested by us on a real unit. Start with a low-gain EQ.
 
 WolfEQ is developed on the K13 R2R. Other devices build on published work by [DevicePEQ](https://github.com/jeromeof/devicePEQ) (0BSD), [Contour](https://github.com/Chronosauros/contour) (Apache-2.0) and fiioctl (MIT). Thank you! See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

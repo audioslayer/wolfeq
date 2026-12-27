@@ -51,7 +51,7 @@ public sealed partial class FiioK13DeviceService
 
     // Some K15 units show their USB device but no HID interface under it, so HID enumeration never sees them.
     // The commands go over serial anyway, so the connected USB device is enough to identify it.
-    private static void AddSerialOnlyCandidates(List<HidDeviceCandidate> candidates)
+    private void AddSerialOnlyCandidates(List<HidDeviceCandidate> candidates)
     {
         foreach (var profile in FiioDeviceProfiles.All.Where(p => p.UsesFiioSerial && p.ProductId is not null))
         {
@@ -61,7 +61,15 @@ public sealed partial class FiioK13DeviceService
                 continue;
             }
 
-            if (FindPresentUsbDevice(FiioVendorId, profile.ProductId!.Value) is { } instanceId)
+            // With only the serial cable there is no FiiO USB ID to go by. The bridge chip is shared with other
+            // gadgets, so this applies only when the user has picked this model and exactly one such port exists.
+            var instanceId = FindPresentUsbDevice(FiioVendorId, profile.ProductId!.Value);
+            if (instanceId is null && SelectedProfile.Id == profile.Id && FindUsbSerialPorts().Count(port => port.LooksLikeFiioDsp) == 1)
+            {
+                instanceId = $@"USB\VID_{FiioVendorId:X4}&PID_{profile.ProductId.Value:X4}&MI_{profile.HidInterfaceNumber:D2}\SERIAL";
+            }
+
+            if (instanceId is not null)
             {
                 candidates.Add(new HidDeviceCandidate(instanceId, FiioVendorId, profile.ProductId, null,
                     (ushort?)profile.HidInterfaceNumber, "FiiO", profile.DisplayName, null, null, null, null, null, null, null));

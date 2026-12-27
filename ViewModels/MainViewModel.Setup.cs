@@ -52,7 +52,7 @@ public sealed partial class MainViewModel
 
         if (profile.UsesFiioSerial)
         {
-            tips.Add("The K15 takes its EQ through its USB serial port, so connect that cable to this PC as well as USB audio.");
+            tips.Add("The K15 takes its EQ through its USB serial port, so connect that cable to this PC. USB audio is not needed for EQ: pick K15 and press Refresh.");
         }
 
         if (profile.UsesDspSerial)
