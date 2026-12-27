@@ -33,6 +33,39 @@ public sealed partial class MainViewModel
         }
     }
 
+    public const int MaxSlotNameLength = 40;
+
+    /// <summary>Asks for a slot name and saves it on this PC. Nothing is sent to the device. False when nothing changed.</summary>
+    internal bool PromptRenameSlot(DeviceUserPresetOption slot)
+    {
+        if (TextPromptDialog is not { } prompt) return false;
+        if (string.IsNullOrWhiteSpace(_binding.UsbPath))
+        {
+            Status = "Save your USB device in Settings first, then you can name its slots.";
+            return false;
+        }
+
+        var name = prompt(new TextPromptRequest(
+            $"Name {slot.SlotLabel}",
+            "Only WolfEQ shows this name. Writing another preset to this slot replaces it with that preset's name.",
+            slot.LocalEqName ?? string.Empty,
+            "Save",
+            ValidateSlotName))?.Trim();
+        if (name is null || ValidateSlotName(name) is not null) return false;
+        RememberSlotName(_binding.UsbPath, SelectedDeviceProfile.Id, slot.PresetId, name);
+        Status = $"{slot.SlotLabel} is now called {name}.";
+        AddLog(Status);
+        return true;
+    }
+
+    private static string? ValidateSlotName(string name) => name.Trim() switch
+    {
+        "" => "Enter a name.",
+        { Length: > MaxSlotNameLength } => $"Use {MaxSlotNameLength} characters or fewer.",
+        var text when text.Any(char.IsControl) => "Names can't contain control characters.",
+        _ => null
+    };
+
     private void RememberSlotName(string? devicePath, string profileId, byte slotId, string name)
     {
         if (string.IsNullOrWhiteSpace(devicePath)) return;

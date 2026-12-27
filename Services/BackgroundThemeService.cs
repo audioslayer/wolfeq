@@ -40,5 +40,19 @@ public static class BackgroundThemeService
             resources["Wolf" + keys[i]] = color;
             resources["Wolf" + keys[i] + "Brush"] = new SolidColorBrush(color);
         }
+        RefreshTextBoxMenu();
+    }
+
+    /// <summary>
+    /// The shared right-click menu lives in the application resources, not in a window, so WPF never tells it that
+    /// the theme changed. Call after any colour it uses was replaced.
+    /// </summary>
+    public static void RefreshTextBoxMenu()
+    {
+        if (Application.Current?.TryFindResource("TextBoxMenu") is not System.Windows.Controls.ContextMenu menu) return;
+        foreach (var key in new[] { "WolfPanelBrush", "WolfLineSoftBrush", "WolfTextBrush", "WolfMutedBrush", "WolfAccentHoverBrush" })
+        {
+            if (Application.Current.TryFindResource(key) is { } brush) menu.Resources[key] = brush;
+        }
     }
 }

@@ -33,12 +33,17 @@ public partial class WolfDialog : Window
 
         ConfirmButton.Content = request.ConfirmText;
         CancelButton.Content = request.CancelText;
+        // A plain notice has only the confirm button; Esc still closes it.
+        CancelButton.Visibility = request.CancelText.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         var accent = (Brush)FindResource(request.IsDestructive ? "WolfDangerBrush" : "WolfGreenBrush");
         ConfirmButton.Background = accent;
         ConfirmButton.Foreground = request.IsDestructive ? Brushes.White : (Brush)FindResource("WolfGreenContrastBrush");
         IconPath.Data = Geometry.Parse(prompt is not null ? PencilGeometry : request.IsDestructive ? TrashGeometry : WarningGeometry);
         IconPath.Stroke = accent;
-        IconBadge.Background = new SolidColorBrush(((SolidColorBrush)accent).Color) { Opacity = 0.15 };
+        // Multicolor accents are gradients, so copy whatever brush it is.
+        var badge = accent.Clone();
+        badge.Opacity = 0.15;
+        IconBadge.Background = badge;
         System.Windows.Automation.AutomationProperties.SetName(this, request.Title);
 
         if (prompt is not null)

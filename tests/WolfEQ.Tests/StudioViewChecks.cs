@@ -94,13 +94,15 @@ internal static class StudioViewChecks
         Assert.Contains(Descendants(slotContent).OfType<TextBlock>(), text => text.Text == "Evening music");
         Assert.Contains(Descendants(slotContent).OfType<TextBlock>(), text => text.Text == "Not named yet");
         var slotButtons = Descendants((ItemsControl)dock.FindName("SlotItems")).OfType<Button>().ToArray();
+        var renameButtons = slotButtons.Where(button => button.Name == "RowRenameSlotButton").ToArray();
+        slotButtons = slotButtons.Except(renameButtons).ToArray();
         Assert.Equal(model.DeviceUserPresets.Count, slotButtons.Length);
         Assert.All(slotButtons, button => Assert.Same(model.SwitchSlotCommand, button.Command));
         Assert.All(slotButtons, button => Assert.Contains(button.CommandParameter, model.DeviceUserPresets));
-        // Footer opens Settings to name the slot; it is the only other button in the menu.
-        var nameSlot = (Button)dock.FindName("NameSlotButton");
-        Assert.Equal(Visibility.Visible, ((FrameworkElement)nameSlot.Parent).Visibility);
-        Assert.Equal(slotButtons.Length + 1, Descendants(slotContent).OfType<Button>().Count());
+        // Every slot can be named here; the pencil must never run the switch command.
+        Assert.Equal(model.DeviceUserPresets.Count, renameButtons.Length);
+        Assert.All(renameButtons, button => Assert.Null(button.Command));
+        Assert.All(renameButtons, button => Assert.Contains(button.CommandParameter, model.DeviceUserPresets));
         model.DeviceUserPresets[0] = unnamedSlot;
 
         var tools = (Popup)editor.FindName("ToolsPopup");
@@ -310,6 +312,9 @@ internal static class StudioViewChecks
                     Assert.Equal(lightAccent, Assert.IsType<SolidColorBrush>(element.GetValue(property)).Color);
                 Assert.All(Descendants(content).OfType<TextBlock>().Where(text => text.Text == "EQ Curve"),
                     text => Assert.Equal((Color)Application.Current.FindResource("WolfText"), Assert.IsType<SolidColorBrush>(text.Foreground).Color));
+                var textMenu = (ContextMenu)Application.Current.FindResource("TextBoxMenu");
+                Layout(textMenu, 200, 170);
+                Assert.Equal(Colors.White, ((SolidColorBrush)Descendants(textMenu).OfType<Border>().First().Background).Color);
                 Render(content, 1586, 992, "studio-theme-light");
                 var settings = new SettingsPopover { DataContext = model };
                 Layout(settings, 460, 850);
@@ -340,6 +345,9 @@ internal static class StudioViewChecks
                     Assert.Equal(expected.GradientStops.Select(stop => stop.Color), actual.GradientStops.Select(stop => stop.Color));
                 }
                 Assert.Equal(Colors.Black, ((SolidColorBrush)Application.Current.FindResource("WolfGreenContrastBrush")).Color);
+                // Gradient accents used to crash every dialog.
+                WolfDialog.CreatePrompt(new TextPromptRequest("Name USER 1", "", "Movies")).Close();
+                WolfDialog.Create(new ConfirmationRequest("Title", "Message", "OK")).Close();
                 if (palette.Name == "Aurora") Render(content, 1586, 992, "studio-theme-aurora");
             }
         }

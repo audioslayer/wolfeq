@@ -90,6 +90,9 @@ public partial class MainWindow : Window
 
     private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        // While a shortcut is being recorded every key belongs to the recorder.
+        if (DataContext is MainViewModel { Hotkeys.IsRecording: true }) return;
+
         // Only intercept Esc while a slide-over is open; the editor's selected-band
         // strip uses Esc to revert a typed value, and that must keep working.
         if (e.Key == Key.Escape && _openOverlayPanel is not null)

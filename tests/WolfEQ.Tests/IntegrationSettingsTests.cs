@@ -10,6 +10,11 @@ using Xunit;
 
 namespace WolfEQ.Tests;
 
+/// <summary>These tests create the one WPF Application. View models on other threads would pick up its brushes, so nothing may run beside them.</summary>
+[CollectionDefinition("Wpf application", DisableParallelization = true)]
+public sealed class WpfApplicationCollection;
+
+[Collection("Wpf application")]
 public sealed class IntegrationSettingsTests
 {
     [Fact]
@@ -84,6 +89,7 @@ public sealed class IntegrationSettingsTests
                 StudioViewChecks.Verify(model);
                 SystemEqViewChecks.Verify();
                 PresetDeleteViewChecks.Verify(model);
+                HotkeyViewChecks.Verify();
                 app.Shutdown();
             }
             catch (Exception ex) { failure = ex; }

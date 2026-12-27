@@ -72,10 +72,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private CancellationTokenSource? _githubPreviewCts;
     private string _profileSearchText = string.Empty;
     private string _selectedProfileCategory = "All";
-    private string _compareStatus = "A/B slot empty";
     private AccentColorOption _selectedAccentColorOption;
     private bool _favoritesOnly;
-    private EqPreset? _comparePreset;
     private byte? _confirmedDevicePresetId;
     private bool _isLoadingPreset;
     private bool _isApplyingDeviceControlsSnapshot;
@@ -189,6 +187,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         WatchBands(Bands);
         _preampDb = _selectedPreset.PreampDb;
         _editHistoryBaseline = BuildEditorPresetSnapshot();
+        InitializeTargetCurve();
         DeviceProfiles = new ObservableCollection<FiioDeviceProfile>(FiioDeviceProfiles.All);
         _deviceService.SelectedProfile = _selectedDeviceProfile;
         DeviceUserPresets = [];
@@ -284,6 +283,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         LoadOnlineProfileIntoEditorCommand = new AsyncRelayCommand(LoadOnlineProfileIntoEditorAsync, () => SelectedGitHubProfile is not null);
         WriteOnlineProfileToSlotCommand = new AsyncRelayCommand(WriteOnlineProfileToSlotAsync, () => SelectedGitHubProfile is not null && CanExecuteWriteToDevice());
         InitializeSystemEq(systemEqServices, systemEqSettingsPath);
+        InitializeCompare();
     }
 
     public ObservableCollection<EqPreset> Presets { get; }
@@ -317,17 +317,17 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     public ObservableCollection<string> DeviceLog { get; }
     public string LogFilePath => _log.LogFilePath;
     public int EnabledBandCount => Bands.Count(band => band.Enabled);
-    public double MaxEnabledBoostDb => Bands.Count == 0 ? 0 : Bands.Where(band => band.Enabled).Select(band => band.GainDb).DefaultIfEmpty(0).Max();
-    public double RecommendedPreampDb => Math.Min(0, -MaxEnabledBoostDb);
-    public string OptimizedHeadroomPreviewText => $"Peak {MaxEnabledBoostDb:+0.0;-0.0;0.0} dB → preamp {RecommendedPreampDb:F1} dB";
-    public string HeadroomMarginText => PreampDb + MaxEnabledBoostDb > 0
-        ? $"{PreampDb + MaxEnabledBoostDb:F1} dB over"
-        : $"{Math.Abs(PreampDb + MaxEnabledBoostDb):F1} dB margin";
+    public double PeakBoostDb => EqResponse.PeakDb(Bands);
+    public double RecommendedPreampDb => Math.Min(0, -PeakBoostDb) + 0.0; // + 0.0 turns -0 into 0.
+    public string OptimizedHeadroomPreviewText => $"Peak {PeakBoostDb:+0.0;-0.0;0.0} dB → preamp {RecommendedPreampDb:F1} dB";
+    public string HeadroomMarginText => PreampDb + PeakBoostDb > 0
+        ? $"{PreampDb + PeakBoostDb:F1} dB over"
+        : $"{Math.Abs(PreampDb + PeakBoostDb):F1} dB margin";
     public string PresetEditSummaryText => $"{EnabledBandCount}/{Bands.Count} on Â· headroom {RecommendedPreampDb:F1} dB";
-    public string HeadroomGuardianTitle => PreampDb + MaxEnabledBoostDb > 0 ? "Clipping risk" : "Safe headroom";
-    public string HeadroomGuardianText => PreampDb + MaxEnabledBoostDb > 0
+    public string HeadroomGuardianTitle => PreampDb + PeakBoostDb > 0 ? "Clipping risk" : "Safe headroom";
+    public string HeadroomGuardianText => PreampDb + PeakBoostDb > 0
         ? $"Reduce preamp to {RecommendedPreampDb:F1} dB before writing this preset."
-        : $"Peak boost is protected by {Math.Abs(PreampDb + MaxEnabledBoostDb):F1} dB.";
+        : $"Peak boost is protected by {Math.Abs(PreampDb + PeakBoostDb):F1} dB.";
     public string DeviceFitReportText => BuildDeviceFitReportText();
     public string LiveDeviceEqSyncStatus
     {
@@ -364,7 +364,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
             // R22 + R19: a manual profile switch while connected loads the new device's
             // active slot (the editor was just reset, so the guarded load proceeds).
-            if (IsDeviceConnected && !IsSystemEqSelected)
+            if (IsDeviceConnected && !IsSystemEqSelected && !_isQuickSwitching)
             {
                 _ = RunGuardedConnectLoadAsync();
             }
@@ -403,9 +403,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     public int K13StageablePresetCount => Presets.Count(IsK13StageablePreset);
     public string ProfileLibrarySummaryText => $"{FilteredPresetCount}/{Presets.Count} shown Â· {FavoritePresetCount} favorite(s) Â· {K13StageablePresetCount} device-ready";
     public string ProfileLibraryHint => BuildProfileLibraryHint();
-    public string ClippingHeadroomText => PreampDb + MaxEnabledBoostDb > 0
-        ? $"Clipping risk: preamp + max boost = {PreampDb + MaxEnabledBoostDb:F1} dB. Suggested preamp {RecommendedPreampDb:F1} dB."
-        : $"Headroom OK: preamp + max boost = {PreampDb + MaxEnabledBoostDb:F1} dB.";
+    public string ClippingHeadroomText => PreampDb + PeakBoostDb > 0
+        ? $"Clipping risk: preamp + curve peak = {PreampDb + PeakBoostDb:F1} dB. Suggested preamp {RecommendedPreampDb:F1} dB."
+        : $"Headroom OK: preamp + curve peak = {PreampDb + PeakBoostDb:F1} dB.";
     public double BassAverageDb => AverageGainForRange(20, 250);
     public double MidAverageDb => AverageGainForRange(250, 2000);
     public double PresenceAverageDb => AverageGainForRange(2000, 6000);
@@ -460,20 +460,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    public EqPreset? ComparePreset
-    {
-        get => _comparePreset;
-        private set
-        {
-            if (SetField(ref _comparePreset, value))
-            {
-                OnPropertyChanged(nameof(HasComparePreset));
-                OnPropertyChanged(nameof(CompareDeltaText));
-                OnPropertyChanged(nameof(CompareDeltaHint));
-            }
-        }
-    }
-
     public string WindowsAudioCurrentFormat
     {
         get => _windowsAudioCurrentFormat;
@@ -484,14 +470,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         get => _windowsAudioFormatStatus;
         private set => SetField(ref _windowsAudioFormatStatus, value);
-    }
-
-    public bool HasComparePreset => ComparePreset is not null;
-
-    public string CompareStatus
-    {
-        get => _compareStatus;
-        private set => SetField(ref _compareStatus, value);
     }
 
     public IReadOnlyList<string> BackgroundModes { get; } = new[] { "Dark", "Light" };
@@ -655,11 +633,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                     PushPropertyBackToView(nameof(SelectedPreset));
                     return;
                 }
+
+                _editsDiscardedFrom = _selectedPreset;
             }
 
             if (SetField(ref _selectedPreset, value))
             {
                 LoadSelectedPreset();
+                RestoreDiscardedEdits();
                 if (isUserSelection)
                 {
                     EditorSession.NotifyLoadedFromLibrary();
@@ -1007,7 +988,16 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                     : "A device was found, but its model is not known. Pick one manually.";
             }
 
-            SetConnectionState(result.IsDetected);
+            // Keeping another model (unsaved edits) leaves nothing to write to.
+            var keptOtherModel = !IsSystemEqSelected && result.MatchedProfile is { } matched && matched.Id != SelectedDeviceProfile.Id;
+            SetConnectionState(result.IsDetected && !keptOtherModel);
+            if (keptOtherModel)
+            {
+                Status = DeviceSelectionStatus;
+                AddLog(Status);
+                return;
+            }
+
             if (result.IsDetected && !IsSystemEqSelected) RememberModel(SelectedDeviceProfile);
 
             AddLog($"Scanned {result.ScannedDeviceCount} HID interface(s).");
@@ -1088,6 +1078,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             return;
         }
 
+        if (IsDeviceBusy)
+        {
+            AddLog("Skipped the connect-time slot load; another device operation is running.");
+            return;
+        }
+
+        // Held for the whole load, so a write or slot switch cannot use the device at the same time.
+        IsDeviceBusy = true;
         Status = $"Loading the active slot from {SelectedDeviceProfile.DisplayName}...";
         AddLog("Connect-time slot load started. GET packets only; no SET/save commands will be sent.");
 
@@ -1106,6 +1104,10 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             Status = $"Couldn't load the slot from the device: {ex.Message}";
             SetConnectionState(false);
             AddLog(Status);
+        }
+        finally
+        {
+            IsDeviceBusy = false;
         }
     }
 
@@ -1138,6 +1140,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// </summary>
     private void ApplySnapshotToEditor(K13EqReadback snapshot)
     {
+        CheckTargetCurveBeforeReadback(snapshot);
         DetachEditorFromLibrary();
         ResizeBandTemplate(snapshot.Bands.Count);
 
@@ -1448,19 +1451,26 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             Status = UpdateStatus;
             AddLog(UpdateStatus);
 
+            var unsavedNote = EditorSession.WouldReplaceUnsavedEdits || CompareHoldsUnsavedEdits ? " WolfEQ will close and your unsaved EQ changes will be lost." : string.Empty;
             var install = ConfirmationDialog is { } ask
                 ? ask(new ConfirmationRequest(
                     "Update available",
-                    $"WolfEQ {update.Tag} is available. Download and install it now?",
+                    $"WolfEQ {update.Tag} is available. Download and install it now?{unsavedNote}",
                     "Install update",
                     CancelText: "Not now"))
                 : MessageBox.Show(
-                    $"WolfEQ {update.Tag} is available. Download and install it now?",
+                    $"WolfEQ {update.Tag} is available. Download and install it now?{unsavedNote}",
                     "WolfEQ Update",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Information) == MessageBoxResult.Yes;
             if (!install)
             {
+                return;
+            }
+
+            if (IsDeviceBusy)
+            {
+                Status = "Device busy; try the update again when the current operation finishes.";
                 return;
             }
 
@@ -2017,7 +2027,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             }
         }
 
-        var maxBoost = bands.Where(band => band.Enabled).Select(band => band.GainDb).DefaultIfEmpty(0).Max();
+        var maxBoost = EqResponse.PeakDb(bands);
         return preset.PreampDb + maxBoost <= 0;
     }
 
@@ -2258,9 +2268,15 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         var replacesSelected = SelectedPreset is not null
             && string.Equals(SelectedPreset.Name, name, StringComparison.OrdinalIgnoreCase);
         var index = replacesSelected ? Presets.IndexOf(SelectedPreset!) : -1;
+        var original = !replacesSelected && SelectedPreset is { } source && Presets.Contains(source) ? source : null;
         var candidates = Presets.ToList();
         if (index >= 0) candidates[index] = updated;
-        else candidates.Add(updated);
+        else
+        {
+            candidates.Add(updated);
+            // A copy under a new name takes the edits with it; the preset it came from stays as it was saved.
+            if (original is not null) candidates[Presets.IndexOf(original)] = SavedVersionOf(original);
+        }
         try
         {
             // Persist before changing the selection so a failed write leaves the editor intact.
@@ -2278,7 +2294,11 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             SelectPresetInternal(updated);
             RefreshProfileLibrary();
         }
-        else AddPresetAndSelect(updated, updated.Category);
+        else
+        {
+            AddPresetAndSelect(updated, updated.Category);
+            if (original is not null) RestoreSavedCurve(original);
+        }
         LibrarySelection = updated;
         CommitSavedProfileState();
         IsProfileLibraryDirty = false;
@@ -2371,7 +2391,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         {
             var writtenName = preset.Name;
             var result = await _deviceService.SaveCurrentUserPresetAsync(preset, targetSlotId);
-            RememberSlotName(result.Candidate.DevicePath, result.Profile.Id, result.PresetId, writtenName);
+            RememberSlotName(_binding.UsbPath ?? result.Candidate.DevicePath, result.Profile.Id, result.PresetId, writtenName);
             foreach (var line in result.TransportLog)
             {
                 AddLog($"  {line}");
@@ -2463,6 +2483,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 AddLog(Status);
                 return;
             }
+
+            _editsDiscardedFrom = SelectedPreset;
         }
 
         Status = $"Switching to {option.DisplayName}...";
@@ -2573,6 +2595,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 AddLog(Status);
                 return;
             }
+
+            _editsDiscardedFrom = SelectedPreset;
         }
 
         Status = $"Loading the active slot from {SelectedDeviceProfile.DisplayName}...";
@@ -2725,6 +2749,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         // setter rejects null because two-way bindings must not clear it.
         _selectedPreset = null;
         FilteredPresets.MoveCurrentTo(null);
+        RestoreDiscardedEdits();
         OnPropertyChanged(nameof(SelectedPreset));
         OnPropertyChanged(nameof(Bands));
         RaiseEditorPresetCommandsCanExecuteChanged();
@@ -2984,6 +3009,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             AddLog(Status);
         }
 
+        _editsDiscardedFrom = proceed ? SelectedPreset : null;
         return proceed;
     }
 
@@ -3018,7 +3044,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         {
             var writtenName = preset.Name;
             var result = await _deviceService.SaveCurrentUserPresetAsync(preset, targetSlotId);
-            RememberSlotName(result.Candidate.DevicePath, result.Profile.Id, result.PresetId, writtenName);
+            RememberSlotName(_binding.UsbPath ?? result.Candidate.DevicePath, result.Profile.Id, result.PresetId, writtenName);
             foreach (var line in result.TransportLog)
             {
                 AddLog($"  {line}");
@@ -3558,7 +3584,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private void ApplyAutoHeadroom()
     {
         PreampDb = RecommendedPreampDb;
-        Status = $"Optimized headroom: peak boost {MaxEnabledBoostDb:+0.0;-0.0;0.0} dB, preamp {PreampDb:F1} dB.";
+        Status = $"Optimized headroom: peak boost {PeakBoostDb:+0.0;-0.0;0.0} dB, preamp {PreampDb:F1} dB.";
         AddLog(Status);
     }
 
@@ -3941,7 +3967,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             });
         }
 
-        var maxBoost = sourceBands.Where(band => band.Enabled).Select(band => band.GainDb).DefaultIfEmpty(0).Max();
+        var maxBoost = EqResponse.PeakDb(sourceBands);
         var safePreamp = Math.Round(Math.Min(0, Math.Min(PreampDb, -maxBoost)), 1);
         var prepared = new EqPreset
         {
@@ -3993,7 +4019,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             });
         }
 
-        var maxBoost = smoothedBands.Where(band => band.Enabled).Select(band => band.GainDb).DefaultIfEmpty(0).Max();
+        var maxBoost = EqResponse.PeakDb(smoothedBands);
         var safePreamp = Math.Round(Math.Min(0, Math.Min(PreampDb, -maxBoost)), 1);
         var preset = new EqPreset
         {
@@ -4076,7 +4102,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             Q = band.Q
         }).ToList();
 
-        var safePreamp = Math.Min(PreampDb, -shapedBands.Where(band => band.Enabled).Select(band => band.GainDb).DefaultIfEmpty(0).Max());
+        var safePreamp = Math.Min(PreampDb, -EqResponse.PeakDb(shapedBands));
         var preset = new EqPreset
         {
             Name = $"{sourceName} + {toneName}",
@@ -4095,50 +4121,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         EditorSession.NotifyLoadedFromLibrary();
         Status = $"Created {toneName} tone-shape profile.";
         AddLog(Status);
-    }
-
-    private void CaptureComparePreset()
-    {
-        // Captures the editor content, which also works while detached from the library.
-        var capturedName = EditorContentDisplayName;
-        ComparePreset = BuildEditorPresetSnapshot($"A/B copy - {capturedName}");
-        CompareStatus = $"A/B captured: {capturedName}";
-        Status = "Captured current profile to A/B slot.";
-        AddLog(Status);
-        CommandManager.InvalidateRequerySuggested();
-    }
-
-    private void SwapComparePreset()
-    {
-        if (ComparePreset is null)
-        {
-            return;
-        }
-
-        var current = BuildEditorPresetSnapshot($"A/B copy - {EditorContentDisplayName}");
-        var next = ClonePreset(ComparePreset, ComparePreset.Name.Replace("A/B copy - ", string.Empty));
-        if (!Presets.Contains(next))
-        {
-            Presets.Add(next);
-        }
-
-        ComparePreset = current;
-        SelectPresetInternal(next);
-        EditorSession.NotifyLoadedFromLibrary();
-        RefreshProfileLibrary();
-        CompareStatus = $"A/B swapped. Slot now holds {current.Name.Replace("A/B copy - ", string.Empty)}";
-        Status = "Swapped A/B profile.";
-        AddLog(Status);
-        CommandManager.InvalidateRequerySuggested();
-    }
-
-    private void ClearComparePreset()
-    {
-        ComparePreset = null;
-        CompareStatus = "A/B slot empty";
-        Status = "Cleared A/B slot.";
-        AddLog(Status);
-        CommandManager.InvalidateRequerySuggested();
     }
 
     private void ResetSelectedPreset()
@@ -4324,6 +4306,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             return;
         }
 
+        _editsDiscardedFrom = null;
         _editGeneration++;
         EditorSession.NotifyEdit();
         QueueProfileAutosave();
@@ -4596,7 +4579,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private void RefreshHeadroomProperties()
     {
         OnPropertyChanged(nameof(EnabledBandCount));
-        OnPropertyChanged(nameof(MaxEnabledBoostDb));
+        OnPropertyChanged(nameof(PeakBoostDb));
         OnPropertyChanged(nameof(RecommendedPreampDb));
         OnPropertyChanged(nameof(OptimizedHeadroomPreviewText));
         OnPropertyChanged(nameof(HeadroomMarginText));
@@ -4781,7 +4764,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             }
         }
 
-        if (PreampDb + MaxEnabledBoostDb > 0)
+        if (PreampDb + PeakBoostDb > 0)
         {
             yield return "Optimize Headroom before any future hardware staging to avoid clipping.";
         }
@@ -5239,7 +5222,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             if (!ConfirmDeviceProfileSwitch())
             {
                 DeviceSelectionStatus =
-                    $"Detected {profile.DisplayLabel}, but kept {_selectedDeviceProfile.DisplayLabel} so your unsaved changes stay.";
+                    $"{profile.DisplayLabel} is connected, but {_selectedDeviceProfile.DisplayLabel} was kept so your unsaved changes stay. Writing is off until the models match.";
                 return;
             }
 
@@ -5350,6 +5333,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         }
         SetBrush(resources, "WolfCyanDimBrush", dim);
         SetBrush(resources, "WolfAccentHoverBrush", hover);
+        BackgroundThemeService.RefreshTextBoxMenu();
         SetBrush(resources, "WolfGreenContrastBrush", contrast);
     }
 

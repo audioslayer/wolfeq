@@ -45,6 +45,10 @@ Product pictures from FiiO, Kiwi Ears and retailer listings, cropped (the JM12 a
 | moondrop-echo-a | [Original](https://cdn.shopify.com/s/files/1/0013/3896/6076/files/1_4a2a51f8-20b0-4562-808b-949a3df9fd4d.png) |
 | jcally-jm12 | [Original](https://cdn.shopify.com/s/files/1/0578/7412/0752/files/Jcally_JM12.png) |
 
+## Trimmed 2026-12-27
+
+Empty padding was cropped so devices fill the same share of the picture. Every file keeps the 15:13 shape of the original 300x260 canvas (sizes run from 180x156 to 300x260); product pixels were not resampled. Leftover white backdrop beside the barrels of moondrop-echo-a was cleared.
+
 ## Original WolfEQ assets
 
 | Device profile | Source |

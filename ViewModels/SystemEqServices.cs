@@ -33,6 +33,9 @@ public sealed record SystemEqServices(
     /// </summary>
     internal bool QueryEndpointsInline { get; init; }
 
+    /// <summary>Reports default output changes; null means presets never switch with the output.</summary>
+    internal IDefaultOutputWatcher? OutputWatcher { get; init; }
+
     /// <summary>The real Equalizer APO services (registry detection, NAudio endpoints, elevated launchers).</summary>
     public static SystemEqServices CreateDefault()
     {
@@ -54,7 +57,10 @@ public sealed record SystemEqServices(
                 ? launcher.RunDeviceSelectorAsync(selector)
                 : Task.FromResult(new ApoLaunchResult(ApoLaunchOutcome.NotFound,
                     "Equalizer APO's device selector was not found. Install Equalizer APO first.")),
-            progress => RunInstallerAsync(launcher, downloader, progress));
+            progress => RunInstallerAsync(launcher, downloader, progress))
+        {
+            OutputWatcher = new WindowsDefaultOutputWatcher()
+        };
     }
 
     /// <summary>

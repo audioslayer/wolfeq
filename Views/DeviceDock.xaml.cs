@@ -187,11 +187,12 @@ public partial class DeviceDock : UserControl
 
     private void SlotMenuItem_Click(object sender, RoutedEventArgs e) => SlotPopup.IsOpen = false;
 
-    // The slot name lives in Settings > Your device, so the footer row simply opens Settings.
-    private void NameSlot_Click(object sender, RoutedEventArgs e)
+    // Rename without switching slots. The menu comes back afterwards, so several slots can be named in a row.
+    private void RenameSlot_Click(object sender, RoutedEventArgs e)
     {
+        if (_viewModel is null || sender is not Button { CommandParameter: DeviceUserPresetOption slot }) return;
         SlotPopup.IsOpen = false;
-        if (Window.GetWindow(this) is MainWindow window) window.OpenSettings();
+        if (_viewModel.PromptRenameSlot(slot)) SlotPopup.IsOpen = true;
     }
 
     private void DeviceSettings_Click(object sender, RoutedEventArgs e)

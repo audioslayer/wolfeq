@@ -10,6 +10,8 @@ public sealed partial class FiioK13DeviceService
 {
     private const int FiioSerialBaudRate = 57600;
     private const ushort FiioVendorId = 0x2972;
+    // Longer than any real reply; a damaged length byte must not make the parser wait for data that never comes.
+    private const int MaxFiioDataLength = 64;
 
     // HID devices are driven through the handle already opened. The K15 is only identified over HID;
     // its commands go to the serial port, wrapped to look like the same HID reports.
@@ -46,6 +48,24 @@ public sealed partial class FiioK13DeviceService
         {
             throw new K13DspVerificationException(
                 $"Could not open {matches[0].PortName}. Close FiiO's web control or other serial apps, then try again.", log, ex);
+        }
+    }
+
+    /// <summary>
+    /// The K15's USB serial chip is also used in other gadgets, so something must answer like a FiiO device before
+    /// anything is written to that port. HID devices are already identified by their USB ID.
+    /// </summary>
+    private async Task RequireSerialReplyAsync(Stream stream, int inputReportLength, int outputReportLength,
+        List<string> transportLog, CancellationToken cancellationToken)
+    {
+        if (!SelectedProfile.UsesFiioSerial) return;
+        try
+        {
+            await SendGetAsync(stream, inputReportLength, outputReportLength, CmdEqCount, [], transportLog, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException ex)
+        {
+            throw new TimeoutException($"{SelectedProfile.DisplayName} did not answer on its serial port, so nothing was written. Check its serial cable and power.", ex);
         }
     }
 
@@ -121,7 +141,14 @@ public sealed partial class FiioK13DeviceService
                 continue;
             }
 
-            if (received.Count < 6 || received.Count < 8 + received[5]) return null;
+            if (received.Count < 6) return null;
+            if (received[5] > MaxFiioDataLength)
+            {
+                received.RemoveAt(0);
+                continue;
+            }
+
+            if (received.Count < 8 + received[5]) return null;
             var length = 8 + received[5];
             if (received[length - 1] != 0xEE)
             {
@@ -155,11 +182,23 @@ public sealed partial class FiioK13DeviceService
             _port.DiscardInBuffer();
         }
 
+        // A pulled cable surfaces as different exceptions; callers handle IOException.
+        private static T OnPort<T>(Func<T> action)
+        {
+            try { return action(); }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or InvalidOperationException)
+            {
+                throw new IOException("The serial connection was lost. Check the cable, then try again.", ex);
+            }
+        }
+
+        private static void OnPort(Action action) => OnPort(() => { action(); return true; });
+
         public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var frame = FiioFrameFromReport(buffer.Span);
-            _port.Write(frame, 0, frame.Length);
+            OnPort(() => _port.Write(frame, 0, frame.Length));
             return ValueTask.CompletedTask;
         }
 
@@ -179,11 +218,11 @@ public sealed partial class FiioK13DeviceService
                     return count + 1;
                 }
 
-                var available = _port.BytesToRead;
+                var available = OnPort(() => _port.BytesToRead);
                 if (available > 0)
                 {
                     var chunk = new byte[available];
-                    var read = _port.Read(chunk, 0, available);
+                    var read = OnPort(() => _port.Read(chunk, 0, available));
                     _received.AddRange(chunk.AsSpan(0, read));
                 }
                 else

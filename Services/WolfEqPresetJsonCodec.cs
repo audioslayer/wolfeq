@@ -7,6 +7,9 @@ namespace WolfEQ.Services;
 
 public static class WolfEqPresetJsonCodec
 {
+    // The K17 and K19 have 31 bands. Shorter presets are padded to 10.
+    private const int MaxBands = 31;
+
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
@@ -77,7 +80,7 @@ public static class WolfEqPresetJsonCodec
     {
         var bands = dto.Filters
             .OrderBy(filter => filter.Number)
-            .Take(10)
+            .Take(MaxBands)
             .Select((filter, index) => new EqBand
             {
                 Number = index + 1,

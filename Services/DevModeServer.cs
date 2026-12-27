@@ -305,6 +305,10 @@ public sealed class DevModeServer : IDisposable
             _ => false
         };
 
+    // A hit test can return text inside a TextBlock (a Run), which has no visual parent.
+    private static DependencyObject? ParentOf(DependencyObject node)
+        => node is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
+
     private static bool HasAncestor<T>(DependencyObject node) where T : DependencyObject
     {
         for (var p = VisualTreeHelper.GetParent(node); p is not null; p = VisualTreeHelper.GetParent(p))
@@ -396,7 +400,7 @@ public sealed class DevModeServer : IDisposable
         if (found.Surface.Root is not UIElement root) return false;
         var hit = root.InputHitTest(center) as DependencyObject;
         if (hit is null) return true;
-        for (var p = hit; p is not null; p = VisualTreeHelper.GetParent(p))
+        for (var p = hit; p is not null; p = ParentOf(p))
             if (ReferenceEquals(p, found.Element)) return false;
         return true;
     }
@@ -529,7 +533,7 @@ public sealed class DevModeServer : IDisposable
             if (root.InputHitTest(local) is not DependencyObject hit) continue;
 
             // Use the nearest clickable ancestor so buttons behave exactly like a user click.
-            for (var p = hit; p is not null; p = VisualTreeHelper.GetParent(p))
+            for (var p = hit; p is not null; p = ParentOf(p))
             {
                 if (p is FrameworkElement fe && IsInteractive(fe))
                 {

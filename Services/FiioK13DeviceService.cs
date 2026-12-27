@@ -58,9 +58,9 @@ public sealed partial class FiioK13DeviceService
         {
             var exact = candidates.Where(c => string.Equals(c.DevicePath, SelectedDevicePath, StringComparison.OrdinalIgnoreCase)).ToArray();
             if (exact.Length > 0) return exact;
-            // The saved unit is gone but the same model is plugged in under a new path (e.g. KA15 in the other UAC mode).
+            // The saved unit changed its USB ID (e.g. KA15 in the other UAC mode). The same ID on a new path can be a second unit, so that needs a new pick.
             var moved = GetSelectableDevices(candidates)
-                .Where(c => DeviceBindingSettings.IsSameModelOnNewPath(SelectedDevicePath, c.DevicePath)).ToArray();
+                .Where(c => DeviceBindingSettings.IsSameUnitInAnotherMode(SelectedDevicePath, c.DevicePath)).ToArray();
             return moved.Length == 1
                 ? candidates.Where(c => string.Equals(c.DevicePath, moved[0].DevicePath, StringComparison.OrdinalIgnoreCase)).ToArray()
                 : exact;
@@ -520,6 +520,7 @@ public sealed partial class FiioK13DeviceService
         }
 
         await using var stream = OpenTransport(handle, Math.Max(inputReportLength, outputReportLength));
+        await RequireSerialReplyAsync(stream, inputReportLength, outputReportLength, transportLog, cancellationToken).ConfigureAwait(false);
 
         await SendSetOnlyAsync(
             stream,
@@ -642,6 +643,7 @@ public sealed partial class FiioK13DeviceService
         }
 
         await using var stream = OpenTransport(handle, Math.Max(inputReportLength, outputReportLength));
+        await RequireSerialReplyAsync(stream, inputReportLength, outputReportLength, transportLog, cancellationToken).ConfigureAwait(false);
 
         var beforePresetId = await ReadPresetIdAsync(
             stream,
@@ -724,6 +726,7 @@ public sealed partial class FiioK13DeviceService
         }
 
         await using var stream = OpenTransport(handle, Math.Max(inputReportLength, outputReportLength));
+        await RequireSerialReplyAsync(stream, inputReportLength, outputReportLength, transportLog, cancellationToken).ConfigureAwait(false);
 
         var before = await ReadEqEnabledAsync(
             stream,
@@ -811,6 +814,7 @@ public sealed partial class FiioK13DeviceService
         }
 
         await using var stream = OpenTransport(handle, Math.Max(inputReportLength, outputReportLength));
+        await RequireSerialReplyAsync(stream, inputReportLength, outputReportLength, transportLog, cancellationToken).ConfigureAwait(false);
 
         var before = await ReadGlobalGainDbAsync(
             stream,
@@ -899,6 +903,7 @@ public sealed partial class FiioK13DeviceService
         }
 
         await using var stream = OpenTransport(handle, Math.Max(inputReportLength, outputReportLength));
+        await RequireSerialReplyAsync(stream, inputReportLength, outputReportLength, transportLog, cancellationToken).ConfigureAwait(false);
 
         var before = await ReadBandAsync(
             stream,
@@ -997,6 +1002,7 @@ public sealed partial class FiioK13DeviceService
         }
 
         await using var stream = OpenTransport(handle, Math.Max(inputReportLength, outputReportLength));
+        await RequireSerialReplyAsync(stream, inputReportLength, outputReportLength, transportLog, cancellationToken).ConfigureAwait(false);
 
         var data = new byte[1 + sanitizedName.Length];
         data[0] = presetId;
@@ -1168,7 +1174,6 @@ public sealed partial class FiioK13DeviceService
         var (matchedProfile, matchedCandidate) = MatchProfile(candidates);
         if (matchedProfile is not null)
         {
-            SelectedProfile = matchedProfile;
             SelectedDevicePath ??= matchedCandidate?.DevicePath;
         }
 
@@ -1380,21 +1385,16 @@ public sealed partial class FiioK13DeviceService
     }
 
     /// <summary>
-    /// Detection switches <see cref="SelectedProfile"/> to whatever is plugged in. An operation encodes for the model it
-    /// started with, so it must stop when that model is not the one found: the values would be wrong for the other device.
+    /// Detection reports whatever is plugged in; it never changes <see cref="SelectedProfile"/>. An operation encodes for the
+    /// selected model, so it must stop when another one is connected: the values would be wrong for that device.
     /// </summary>
     internal HidDeviceCandidate? SelectCandidateFor(FiioDeviceProfile profile, HidDetectionResult detection)
     {
         var candidate = SelectReadbackCandidate(RestrictToSelectedDevice(detection.Candidates), profile);
-        if (candidate is null)
+        if (candidate is null && detection.MatchedProfile is { } found && found.Id != profile.Id)
         {
-            var found = SelectedProfile;
-            SelectedProfile = profile;
-            if (found.Id != profile.Id)
-            {
-                throw new InvalidOperationException(
-                    $"{profile.DisplayName} is selected, but {found.DisplayName} is connected. Pick the connected model in Settings, then press Reconnect.");
-            }
+            throw new InvalidOperationException(
+                $"{profile.DisplayName} is selected, but {found.DisplayName} is connected. Pick the connected model in Settings, then press Reconnect.");
         }
 
         return candidate;
@@ -1784,7 +1784,9 @@ public sealed partial class FiioK13DeviceService
             var response = StripReportId(rawReport);
             transportLog.Add($"GET 0x{command:X2} RX: {FormatHex(response)}");
 
-            if (response.Length > 4 && response[0] == GetHead && response[4] == command)
+            // A band reply names its band, so a late reply for another band is never taken for this one.
+            if (response.Length > 4 && response[0] == GetHead && response[4] == command
+                && (command != CmdEqBandItem || data.Length == 0 || response.Length <= 6 || response[6] == data[0]))
             {
                 return response;
             }

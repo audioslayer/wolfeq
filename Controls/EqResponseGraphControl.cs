@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using WolfEQ.Models;
+using WolfEQ.Services;
 
 namespace WolfEQ.Controls;
 
@@ -25,9 +26,6 @@ public sealed class EqResponseGraphControl : FrameworkElement
     private const double DotHitRadius = 16.0;
     private const double DisplayGraphMinGain = -18.0;
     private const double DisplayGraphMaxGain = 12.0;
-    private const double FilterPreviewMinGain = -24.0;
-    private const double FilterPreviewMaxGain = 12.0;
-    private const double PreviewSampleRate = 48000.0;
     private const int MaximumCurveSegments = 900;
     private const double QWheelFactor = 1.12;
     private const double FrequencyNudgeStep = 1.1;
@@ -66,6 +64,13 @@ public sealed class EqResponseGraphControl : FrameworkElement
         typeof(ObservableCollection<EqBand>),
         typeof(EqResponseGraphControl),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender, OnCompareBandsChanged));
+
+    /// <summary>The EQ the headphone needs, drawn behind the curve; null draws nothing.</summary>
+    public static readonly DependencyProperty TargetCurveProperty = DependencyProperty.Register(
+        nameof(TargetCurve),
+        typeof(TargetCurve),
+        typeof(EqResponseGraphControl),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
     public static readonly DependencyProperty ComparePreampDbProperty = DependencyProperty.Register(
         nameof(ComparePreampDb),
@@ -149,6 +154,12 @@ public sealed class EqResponseGraphControl : FrameworkElement
     {
         get => (ObservableCollection<EqBand>?)GetValue(CompareBandsProperty);
         set => SetValue(CompareBandsProperty, value);
+    }
+
+    public TargetCurve? TargetCurve
+    {
+        get => (TargetCurve?)GetValue(TargetCurveProperty);
+        set => SetValue(TargetCurveProperty, value);
     }
 
     public double ComparePreampDb
@@ -400,11 +411,13 @@ public sealed class EqResponseGraphControl : FrameworkElement
         using var foreground = _eqVisual.RenderOpen();
         DrawGrid(foreground, plot, gainScale);
         DrawLabels(foreground, plot, gainScale);
+        DrawTargetCurve(foreground, plot, gainScale);
         DrawCompareCurve(foreground, plot, gainScale);
         DrawFocusedBandShape(foreground, plot, gainScale);
         DrawCurve(foreground, plot, gainScale);
         DrawBands(foreground, plot, gainScale);
         DrawLegend(foreground, plot);
+        DrawOffScaleNote(foreground, plot, gainScale);
         DrawHoverReadout(foreground, plot, gainScale);
         RenderEffects();
     }
@@ -563,6 +576,49 @@ public sealed class EqResponseGraphControl : FrameworkElement
             EndLineCap = PenLineCap.Round
         };
         dc.DrawGeometry(null, comparePen, geometry);
+    }
+
+    private (TargetCurve Curve, Rect Plot, GraphGainScale Scale, Geometry Geometry)? _targetGeometry;
+
+    private static Pen TargetPen() => new(WithAlpha(ThemeColor("WolfText"), 0xA0), 1.5) { LineJoin = PenLineJoin.Round };
+
+    private void DrawTargetCurve(DrawingContext dc, Rect plot, GraphGainScale gainScale)
+    {
+        if (TargetCurve is not { } curve) return;
+
+        // Every drag step redraws the graph, but this line changes only with its data, the size or the scale.
+        if (_targetGeometry is not { } cached || !ReferenceEquals(cached.Curve, curve) || cached.Plot != plot || cached.Scale != gainScale)
+        {
+            cached = (curve, plot, gainScale, BuildTargetGeometry(curve, plot, gainScale));
+            _targetGeometry = cached;
+        }
+
+        dc.PushClip(new RectangleGeometry(plot));
+        dc.DrawGeometry(null, TargetPen(), cached.Geometry);
+        dc.Pop();
+    }
+
+    // Not clamped to the scale: the line leaves the graph where more EQ is needed than the scale can show,
+    // instead of running flat along the edge as if that were the answer.
+    private static StreamGeometry BuildTargetGeometry(TargetCurve curve, Rect plot, GraphGainScale gainScale)
+    {
+        var geometry = new StreamGeometry();
+        using (var ctx = geometry.Open())
+        {
+            var left = FrequencyToX(curve.MinFrequencyHz, plot);
+            var width = FrequencyToX(curve.MaxFrequencyHz, plot) - left;
+            var segmentCount = Math.Clamp((int)Math.Ceiling(width), 2, MaximumCurveSegments);
+            for (var segment = 0; segment <= segmentCount; segment++)
+            {
+                var x = left + width * segment / segmentCount;
+                var y = plot.Top + (gainScale.Max - curve.GainDb(XToFrequency(x, plot))) / (gainScale.Max - gainScale.Min) * plot.Height;
+                if (segment == 0) ctx.BeginFigure(new Point(x, y), false, false);
+                else ctx.LineTo(new Point(x, y), true, true);
+            }
+        }
+
+        geometry.Freeze();
+        return geometry;
     }
 
     private static bool IsLightBackground()
@@ -1353,22 +1409,60 @@ public sealed class EqResponseGraphControl : FrameworkElement
 
     private void DrawLegend(DrawingContext dc, Rect plot)
     {
-        if (CompareBands is not { Count: > 0 })
+        var rows = new List<(string Label, Pen Pen)>();
+        if (CompareBands is { Count: > 0 })
+        {
+            rows.Add(("A/B reference", new Pen(new SolidColorBrush(Color.FromRgb(0xF9, 0x73, 0x16)), 2.0) { DashStyle = DashStyles.Dash }));
+        }
+
+        if (TargetCurve is not null)
+        {
+            rows.Add(("Needed to reach target", TargetPen()));
+        }
+
+        if (rows.Count == 0)
         {
             return;
         }
 
+        rows.Insert(0, ("Current", new Pen(new SolidColorBrush(Lighten(GetAccentColor(), 0.38)), 2.4)));
         var typeface = new Typeface("Segoe UI");
         var textBrush = new SolidColorBrush(ThemeColor("WolfText"));
         const double pixelsPerDip = 1.0;
-        var x = plot.Right - 156;
-        var y = plot.Top + 10;
-        dc.DrawRoundedRectangle(new SolidColorBrush(ThemeColor("WolfPanel2")), null, new Rect(x - 10, y - 7, 150, 46), 8, 8);
-        dc.DrawLine(new Pen(new SolidColorBrush(Lighten(GetAccentColor(), 0.38)), 2.4), new Point(x, y + 4), new Point(x + 24, y + 4));
-        dc.DrawText(new FormattedText("Current", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, 10, textBrush, pixelsPerDip), new Point(x + 32, y - 3));
-        var comparePen = new Pen(new SolidColorBrush(Color.FromRgb(0xF9, 0x73, 0x16)), 2.0) { DashStyle = DashStyles.Dash };
-        dc.DrawLine(comparePen, new Point(x, y + 24), new Point(x + 24, y + 24));
-        dc.DrawText(new FormattedText("A/B reference", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, 10, textBrush, pixelsPerDip), new Point(x + 32, y + 17));
+        // One line above the plot, left of the off-scale note, so it never covers the curve or its points.
+        var x = plot.Left;
+        var middle = plot.Top - 11;
+        foreach (var (label, pen) in rows)
+        {
+            var text = new FormattedText(label, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, 10, textBrush, pixelsPerDip);
+            dc.DrawLine(pen, new Point(x, middle), new Point(x + 24, middle));
+            dc.DrawText(text, new Point(x + 32, middle - text.Height / 2));
+            x += 32 + text.Width + 18;
+        }
+    }
+
+    /// <summary>The curve is drawn flat where it passes the top of the scale, so say how high it really goes.</summary>
+    private void DrawOffScaleNote(DrawingContext dc, Rect plot, GraphGainScale gainScale)
+    {
+        if (Bands is not { Count: > 0 })
+        {
+            return;
+        }
+
+        var peak = double.NegativeInfinity;
+        for (var x = plot.Left; x <= plot.Right; x += 2)
+        {
+            peak = Math.Max(peak, EstimateGain(XToFrequency(x, plot), Bands));
+        }
+
+        if (peak < gainScale.Max + 0.1)
+        {
+            return;
+        }
+
+        var text = new FormattedText($"Curve peaks at {FormatDb(peak)}", System.Globalization.CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight, new Typeface("Segoe UI"), 10, new SolidColorBrush(ThemeColor("WolfMuted")), 1.0);
+        dc.DrawText(text, new Point(plot.Right - text.Width, plot.Top - 18));
     }
 
     private double EstimateGain(double frequency)
@@ -1413,108 +1507,10 @@ public sealed class EqResponseGraphControl : FrameworkElement
     }
 
     internal static double EstimateGain(double frequency, IEnumerable<EqBand> bands)
-    {
-        var sum = 0.0;
-        foreach (var band in bands)
-        {
-            if (band.Enabled)
-            {
-                sum += EstimateBandGainDb(frequency, band);
-            }
-        }
-
-        return sum;
-    }
+        => EqResponse.GainDb(frequency, bands);
 
     private static double EstimateBandGainDb(double frequency, EqBand band, double? gainOverrideDb = null)
-    {
-        var f0 = Math.Clamp(band.FrequencyHz, 20, PreviewSampleRate / 2 - 100);
-        var q = Math.Clamp(band.Q, 0.1, 10.0);
-        var gainDb = gainOverrideDb ?? band.GainDb;
-        var omega0 = 2 * Math.PI * f0 / PreviewSampleRate;
-        var sin = Math.Sin(omega0);
-        var cos = Math.Cos(omega0);
-        var alpha = sin / (2 * q);
-        var a = Math.Pow(10, gainDb / 40.0);
-
-        return band.FilterType switch
-        {
-            EqFilterType.Peak => MagnitudeDb(frequency, 1 + alpha * a, -2 * cos, 1 - alpha * a, 1 + alpha / a, -2 * cos, 1 - alpha / a),
-            EqFilterType.LowShelf => LowShelfMagnitudeDb(frequency, a, sin, cos, q),
-            EqFilterType.HighShelf => HighShelfMagnitudeDb(frequency, a, sin, cos, q),
-            EqFilterType.BandPass => MagnitudeDb(frequency, alpha, 0, -alpha, 1 + alpha, -2 * cos, 1 - alpha),
-            EqFilterType.LowPass => MagnitudeDb(frequency, (1 - cos) / 2, 1 - cos, (1 - cos) / 2, 1 + alpha, -2 * cos, 1 - alpha),
-            EqFilterType.HighPass => MagnitudeDb(frequency, (1 + cos) / 2, -(1 + cos), (1 + cos) / 2, 1 + alpha, -2 * cos, 1 - alpha),
-            EqFilterType.AllPass => 0,
-            _ => 0
-        };
-    }
-
-    private static double LowShelfMagnitudeDb(double frequency, double a, double sin, double cos, double q)
-    {
-        var alpha = sin / (2 * q); // Q-form shelf, as the DACs and Equalizer APO play it
-        var beta = 2 * Math.Sqrt(a) * alpha;
-        var b0 = a * ((a + 1) - (a - 1) * cos + beta);
-        var b1 = 2 * a * ((a - 1) - (a + 1) * cos);
-        var b2 = a * ((a + 1) - (a - 1) * cos - beta);
-        var a0 = (a + 1) + (a - 1) * cos + beta;
-        var a1 = -2 * ((a - 1) + (a + 1) * cos);
-        var a2 = (a + 1) + (a - 1) * cos - beta;
-        return MagnitudeDb(frequency, b0, b1, b2, a0, a1, a2);
-    }
-
-    private static double HighShelfMagnitudeDb(double frequency, double a, double sin, double cos, double q)
-    {
-        var alpha = sin / (2 * q); // Q-form shelf, as the DACs and Equalizer APO play it
-        var beta = 2 * Math.Sqrt(a) * alpha;
-        var b0 = a * ((a + 1) + (a - 1) * cos + beta);
-        var b1 = -2 * a * ((a - 1) + (a + 1) * cos);
-        var b2 = a * ((a + 1) + (a - 1) * cos - beta);
-        var a0 = (a + 1) - (a - 1) * cos + beta;
-        var a1 = 2 * ((a - 1) - (a + 1) * cos);
-        var a2 = (a + 1) - (a - 1) * cos - beta;
-        return MagnitudeDb(frequency, b0, b1, b2, a0, a1, a2);
-    }
-
-    private static double MagnitudeDb(
-        double frequency,
-        double b0,
-        double b1,
-        double b2,
-        double a0,
-        double a1,
-        double a2)
-    {
-        if (Math.Abs(a0) < double.Epsilon)
-        {
-            return 0;
-        }
-
-        b0 /= a0;
-        b1 /= a0;
-        b2 /= a0;
-        a1 /= a0;
-        a2 /= a0;
-
-        var omega = 2 * Math.PI * Math.Clamp(frequency, 20, PreviewSampleRate / 2 - 100) / PreviewSampleRate;
-        var cos1 = Math.Cos(omega);
-        var sin1 = Math.Sin(omega);
-        var cos2 = Math.Cos(2 * omega);
-        var sin2 = Math.Sin(2 * omega);
-
-        var numeratorReal = b0 + b1 * cos1 + b2 * cos2;
-        var numeratorImaginary = -b1 * sin1 - b2 * sin2;
-        var denominatorReal = 1 + a1 * cos1 + a2 * cos2;
-        var denominatorImaginary = -a1 * sin1 - a2 * sin2;
-        var numerator = numeratorReal * numeratorReal + numeratorImaginary * numeratorImaginary;
-        var denominator = denominatorReal * denominatorReal + denominatorImaginary * denominatorImaginary;
-        if (denominator <= double.Epsilon || numerator <= double.Epsilon)
-        {
-            return 0;
-        }
-
-        return Math.Clamp(10 * Math.Log10(numerator / denominator), FilterPreviewMinGain, FilterPreviewMaxGain);
-    }
+        => EqResponse.BandGainDb(frequency, band, gainOverrideDb);
 
     private static double FrequencyToX(double frequency, Rect plot)
     {

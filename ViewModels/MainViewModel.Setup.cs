@@ -52,7 +52,8 @@ public sealed partial class MainViewModel
 
         if (profile.UsesFiioSerial)
         {
-            tips.Add("The K15 takes its EQ through its USB serial port, so connect that cable to this PC. USB audio is not needed for EQ: pick K15 and press Refresh.");
+            tips.Add("The K15 takes its EQ through its USB serial port, so connect that cable to this PC. USB audio is not needed for EQ: finish setup, pick K15 in Settings › Your device and press Refresh.");
+            tips.Add("Close FiiO's web control first. Only one app can use that port.");
         }
 
         if (profile.UsesDspSerial)
@@ -104,7 +105,7 @@ public sealed partial class MainViewModel
         {
             var candidates = QuickDeviceScanOverride is { } scan
                 ? await scan()
-                : FiioK13DeviceService.GetSelectableDevices((await new FiioK13DeviceService().DetectUsbAsync()).Candidates);
+                : FiioK13DeviceService.GetSelectableDevices((await new FiioK13DeviceService { SelectedProfile = SelectedDeviceProfile }.DetectUsbAsync()).Candidates);
             var options = BuildQuickDeviceOptions(candidates, SelectedDeviceProfile, _binding.UsbPath, _binding.Name, IsDeviceConnected, string.Empty)
                 .Where(option => option.Kind == QuickDeviceKind.Usb)
                 .ToArray();

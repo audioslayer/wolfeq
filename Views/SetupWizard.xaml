@@ -42,6 +42,7 @@
             <Setter Property="Background" Value="{DynamicResource WolfGreenBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource WolfGreenBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource WolfGreenContrastBrush}"/>
+            <Setter Property="ContentTemplate" Value="{StaticResource ButtonTextTemplate}"/>
         </Style>
 
         <!-- A card you can pick: green edge on hover, focus and when chosen (Tag=True). -->
@@ -227,8 +228,20 @@
                         <TextBlock Text="Start from a free AutoEq or OPRA preset, or skip this and start from scratch." Style="{StaticResource StepBody}"/>
                         <DockPanel Margin="20,0,20,8">
                             <Button DockPanel.Dock="Right" Content="Search" Command="{Binding SearchGitHubProfilesCommand}" Style="{StaticResource FiioButton}" Height="38" Margin="8,0,0,0" Padding="16,0" FontWeight="SemiBold"/>
-                            <TextBox x:Name="SearchBox" Text="{Binding GitHubProfileSearchText, UpdateSourceTrigger=PropertyChanged}" Height="38" VerticalContentAlignment="Center" Padding="10,0"
+                            <Grid>
+                                <TextBox x:Name="SearchBox" Text="{Binding GitHubProfileSearchText, UpdateSourceTrigger=PropertyChanged}" Height="38" VerticalContentAlignment="Center" Padding="34,0,10,0"
                                      PreviewKeyDown="Search_PreviewKeyDown" AutomationProperties.Name="Headphone name" ToolTip="For example HD 600 or Sundara"/>
+                                <controls:PhosphorIcon IconName="MagnifyingGlass" IconSize="15" IconBrush="{DynamicResource WolfDimBrush}" IsHitTestVisible="False"
+                                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                <TextBlock Text="Headphone name, for example HD 600" Foreground="{DynamicResource WolfDimBrush}" FontSize="13" IsHitTestVisible="False" VerticalAlignment="Center" Margin="38,0,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
                         </DockPanel>
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Bottom" Margin="20,8,20,0">

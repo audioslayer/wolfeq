@@ -47,6 +47,11 @@ public sealed partial class MainViewModel
                 return ConnectionTone.Attention;
             }
 
+            if (DefaultOutputWithoutSystemEq is not null)
+            {
+                return ConnectionTone.Idle;
+            }
+
             return SystemEqEndpoints.Any(endpoint => endpoint.IsSelected && endpoint.IsApoActive)
                 ? ConnectionTone.Active
                 : ConnectionTone.Attention;

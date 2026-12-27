@@ -124,6 +124,7 @@ public sealed partial class MainViewModel
     {
         _systemEq = services ?? SystemEqServices.CreateDefault();
         _systemEqSettings = SystemEqSettings.Load(settingsPath);
+        InitializeOutputPresets();
         _systemEqApplyTimer = new DispatcherTimer
         {
             Interval = TimeSpan.FromMilliseconds(SystemEqApplyDebounceMilliseconds)
@@ -242,6 +243,7 @@ public sealed partial class MainViewModel
             }
 
             StartSystemEqRefresh();
+            FollowDefaultOutput();
             return;
         }
 
@@ -251,6 +253,7 @@ public sealed partial class MainViewModel
         SaveSystemEqSettings();
         _systemEqRefreshGeneration++;
         StopSystemEqConfigWatcher();
+        FollowDefaultOutput();
         _systemEqApplyTimer.Stop();
         _systemEqApplyPending = false;
         _systemEqNotice = null;
@@ -403,15 +406,21 @@ public sealed partial class MainViewModel
     private async Task<SystemEqApplyResult> ApplySystemEqSnapshotAsync()
     {
         var snapshot = BuildEditorPresetSnapshot();
+        var output = ApplyVolumeMatch(snapshot);
         var bypassed = SystemEqBypassed;
         SystemEqApplyResult result;
         try
         {
-            result = await _systemEq.Backend.ApplyAsync(snapshot, SelectedSystemEqEndpointGuids(), bypassed);
+            result = await _systemEq.Backend.ApplyAsync(output, SelectedSystemEqEndpointGuids(), bypassed);
         }
         catch (Exception ex)
         {
             result = new SystemEqApplyResult(SystemEqApplyOutcome.Failed, ex.Message);
+        }
+
+        if (result.Succeeded && ReferenceEquals(output, snapshot))
+        {
+            _volumeMatchedOriginal = null;
         }
 
         if (result.Succeeded && IsSystemEqSelected)
@@ -644,6 +653,7 @@ public sealed partial class MainViewModel
                             : "Equalizer APO not installed on this output"
                 };
                 option.PropertyChanged += SystemEqEndpointOnPropertyChanged;
+                AttachOutputPreset(option);
                 SystemEqEndpoints.Add(option);
             }
         }
@@ -879,6 +889,7 @@ public sealed partial class MainViewModel
             SystemEqState.Active when !SystemEqEndpoints.Any(endpoint => endpoint.IsSelected)
                 => "Pick an output to apply Software EQ.",
             SystemEqState.Active when _systemEqApplyError is not null => $"Couldn't apply Software EQ: {_systemEqApplyError}",
+            SystemEqState.Active when DefaultOutputWithoutSystemEq is { } output => $"Software EQ is off for {output.Name}",
             SystemEqState.Active => BuildActiveSystemEqStatusText(),
             _ => "Software EQ is off."
         };
@@ -1012,6 +1023,7 @@ public sealed partial class MainViewModel
             return new(3, "Preset not loaded: the editor has unsaved changes.");
         }
 
+        _automationPresetPicks++;
         LibrarySelection = preset;
         if (!TryOpenLibrarySelection())
         {

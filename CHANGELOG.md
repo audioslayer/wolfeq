@@ -4,7 +4,7 @@
 
 ### ✨ New
 
-- 🎛️ **FiiO K15** — Read and write the EQ over its USB serial port (10 bands, USER 1-10). USB audio is optional: with only the serial cable, pick FiiO K15 in Settings, press Refresh and save it.
+- 🎛️ **FiiO K15** — Read and write the EQ over its USB serial port (10 bands, USER 1-10). USB audio is optional: with only the serial cable, pick FiiO K15 in Settings, press Refresh, select it and choose Save device.
 - 🏷️ **Clearer serial labels** — Settings now says when a device is reached over serial or RS232.
 - 🔀 **KA15 UAC 1.0 and 2.0** — The FiiO KA15 is now found in both modes (USB IDs 0103 and 0104), and WolfEQ treats them as the same device. It auto-connects at startup in either mode, keeps your slot names when the mode changes, and shows the right status in the device list.
 - ⌨️ **`--uac 1` / `--uac 2`** — Command line option that switches a connected KA15 between UAC 1.0 and UAC 2.0.
@@ -14,10 +14,21 @@
 - 📦 **Smaller device pictures.**
 
 - ⬆️ **Version and updates in the header** — The top right corner shows your version. WolfEQ checks GitHub when it starts and shows "Update available" when there is a newer release. Click it to update.
+- 🎯 **Target line and Match** — Opened an AutoEq preset? Turn on Target above the graph to see the EQ your headphone needs to reach its target, then press Match to set the bands for you. Undo brings your old EQ back. Target stays on when you open the next headphone, and the Library preview shows the line too. Most AutoEq headphones have one.
+- ✏️ **Name slots in the slot menu** — Click the pencil next to any USER slot. It no longer sends you to Settings.
+- 🔁 **Fair A/B compare** — Switch between two EQs with one button. In Software EQ, Match volume plays the louder one quieter, so you compare the sound and not the volume. On a DAC, A/B changes the editor only: write to your device to hear it.
+- ⌨️ **Keyboard shortcuts from any app** — Switch slots or presets, turn Software EQ on or off, and swap A/B, even with WolfEQ in the tray. Set them in Settings > Shortcuts.
+- 🔊 **A preset for each Windows output** — Software EQ can switch presets when your Windows output changes. Turn it on in Settings > Your device.
 
 ### 🐞 Fixed
 
 - 🛡️ **Wrong model selected** — If the model picked in Settings was not the one plugged in, WolfEQ still showed "Connected" and could read or save EQ with the wrong filter widths. It now stops and tells you which model is connected.
+- 💾 **31-band presets** — Library EQs for the K17, K17 R2R and K19 lost every band after the 10th when WolfEQ restarted. All 31 are now kept.
+- 📚 **Saved presets stay as you left them** — "Save as" with a new name also changed the original preset, and edits you had discarded could come back with a later save. Both are fixed. A/B compare no longer adds presets to your Library.
+- 🪟 **Dialogs with multicolor accents** — Rename and confirm dialogs could crash WolfEQ with the Aurora, Sunset, Neon or Ocean accent.
+- 📈 **Clipping check** — "Safe headroom" looked at your loudest band only. Boosts that overlap add up, so it could miss clipping. It now uses the whole curve. Some EQs will show a clipping warning for the first time: press Avoid clipping and WolfEQ lowers the preamp enough.
+- 🔒 **Protocol Max and SPACE II saves** — WolfEQ no longer sends two reset commands before saving on these DACs. They are not needed, and other tools leave them out.
+- 🎨 **Light theme and small windows** — Button text, switches and white swatches are readable in light theme, and Library buttons and band values are no longer cut off. Right-click menus and dialogs now match the rest of WolfEQ.
 
 Thanks to con for testing several builds, and to 7idge for testing the K15.
 

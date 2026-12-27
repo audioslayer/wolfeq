@@ -196,8 +196,12 @@ public static class WalkPlayCodec
         else
         {
             steps.Add(new(PreampWrite(preampDb), 50));
-            steps.Add(new(Report(0x01, 0x05, 0x00), 20));
-            steps.Add(new(Report(0x01, 0x17, 0x00), 20));
+            if (options.SendResetCommands)
+            {
+                steps.Add(new(Report(0x01, 0x05, 0x00), 20));
+                steps.Add(new(Report(0x01, 0x17, 0x00), 20));
+            }
+
             steps.Add(new(tempWrite, 50));
             steps.Add(new(Report(0x01, 0x01, 0x01, 0x00), 200));
         }

@@ -62,6 +62,7 @@ internal static class SystemEqViewChecks
         Assert.False(IsShown((FrameworkElement)integrations.FindName("StreamDeckSetupButton")));
         Assert.DoesNotContain(StudioViewChecks.Descendants(integrationsExpander).OfType<ComboBox>(), IsShown);
 
+        VerifyOutputPresets(model, settings);
         VerifyTrayTips();
         VerifyInstallProgress(rig);
         VerifyDeviceSwitcher(model);
@@ -106,6 +107,50 @@ internal static class SystemEqViewChecks
         Assert.DoesNotContain(quickRows, row => AutomationProperties.GetName(row) == "Hidden seventh");
         tray.DisposeFlyout();
         foreach (var preset in extra) model.Presets.Remove(preset);
+    }
+
+    /// <summary>Preset pickers appear with the switch and keep showing the right entry while the library changes.</summary>
+    private static void VerifyOutputPresets(MainViewModel model, SettingsPopover settings)
+    {
+        var list = (DependencyObject)settings.FindName("SystemEqEndpointList");
+        ComboBox[] Pickers()
+        {
+            StudioViewChecks.Layout(settings, 460, 1400);
+            return StudioViewChecks.Descendants(list).OfType<ComboBox>().Where(IsShown).ToArray();
+        }
+
+        void AssertShows(string label)
+        {
+            var picker = Pickers()[0];
+            Assert.True(picker.SelectedIndex >= 0, $"The picker is blank instead of showing \"{label}\".");
+            Assert.Equal(label, picker.SelectedItem.ToString());
+        }
+
+        Assert.Empty(Pickers());
+        Assert.True(((ToggleButton)settings.FindName("OutputPresetSwitch")).Focusable);
+        model.OutputPresetSwitchingEnabled = true;
+        Assert.Equal(model.SystemEqEndpoints.Count, Pickers().Length);
+        AssertShows("No change");
+        Assert.Equal($"Preset for {model.SystemEqEndpoints[0].Name}", AutomationProperties.GetName(Pickers()[0]));
+
+        var desk = SystemEqTestRig.Preset("Desk", 1, 0);
+        var other = SystemEqTestRig.Preset("Other", 1, 0);
+        model.Presets.Add(desk);
+        AssertShows("No change");
+        Pickers()[0].SelectedItem = model.SystemEqEndpoints[0].PresetChoices.Single(choice => choice.PresetName == "Desk");
+        model.Presets.Add(other);
+        AssertShows("Desk");
+        Assert.True(model.RenameLibraryPreset(desk, "Desk 2"));
+        AssertShows("Desk 2");
+        model.Presets.Remove(desk);
+        AssertShows("Desk 2 (not in library)");
+        Pickers()[0].SelectedIndex = 0;
+        AssertShows("No change");
+        Assert.DoesNotContain(model.SystemEqEndpoints[0].PresetChoices, choice => choice.IsMissing);
+
+        model.Presets.Remove(other);
+        model.OutputPresetSwitchingEnabled = false;
+        Assert.Empty(Pickers());
     }
 
     /// <summary>Tray tooltip: no doubled "Software EQ" prefix, problems survive bypass, 127-char limit.</summary>

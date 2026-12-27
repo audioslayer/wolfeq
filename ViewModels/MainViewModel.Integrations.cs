@@ -445,7 +445,7 @@ public sealed partial class MainViewModel
         if (request.Help) return new(0, AutomationRequest.Usage);
         if (request.ListDevices)
         {
-            var scan = await new FiioK13DeviceService().DetectUsbAsync();
+            var scan = await new FiioK13DeviceService { SelectedProfile = SelectedDeviceProfile }.DetectUsbAsync();
             return new(0, string.Join(Environment.NewLine, FiioK13DeviceService.GetSelectableDevices(scan.Candidates)
                 .Select(d => $"{d.Product}: {d.DevicePath}")));
         }
@@ -457,9 +457,13 @@ public sealed partial class MainViewModel
             // A throwaway service: the saved connection can point at the old USB path, which changes with the mode.
             var uacService = new FiioK13DeviceService();
             var uacScan = await uacService.DetectUsbAsync();
-            if (uacScan.MatchedProfile is not { } uacProfile || uacProfile.Id != WolfEQ.Models.FiioDeviceProfiles.Ka15.Id)
+            var ka15 = WolfEQ.Models.FiioDeviceProfiles.Ka15;
+            var ka15Units = FiioK13DeviceService.GetSelectableDevices(uacScan.Candidates).Where(d => ka15.HasProductId(d.ProductId)).ToArray();
+            if (ka15Units.Length > 1) return new(1, "More than one KA15 is connected. Unplug the others, then try again.");
+            if (ka15Units.Length == 0)
                 return new(1, "No FiiO KA15 found. The UAC switch only works on the KA15.");
-            uacService.SelectedProfile = uacProfile;
+            uacService.SelectedProfile = ka15;
+            uacService.SelectedDevicePath = ka15Units[0].DevicePath;
             try { return new(0, await uacService.SetKa15UacModeAsync(uacMode)); }
             catch (Exception ex) { return new(1, $"UAC switch failed: {ex.Message}"); }
         }

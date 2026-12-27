@@ -153,7 +153,10 @@ public sealed class PreampAndWalkPlayTests
         var max = WalkPlayCodec.WriteSequence(bands, -6, 0, FiioDeviceProfiles.CrinEarProtocolMax.WalkPlay!);
 
         Assert.Equal([0x0A, 0x03, 0x01, 0x04], trn.Skip(10).Select(step => (int)step.Report[2]));
-        Assert.Equal([0x03, 0x05, 0x17, 0x0A, 0x01], max.Skip(10).Select(step => (int)step.Report[2]));
+        Assert.Equal([0x03, 0x0A, 0x01], max.Skip(10).Select(step => (int)step.Report[2]));
+        Assert.False(FiioDeviceProfiles.TanchjimSpace2.WalkPlay!.SendResetCommands);
+        var micro = WalkPlayCodec.WriteSequence(bands, -6, 0, FiioDeviceProfiles.CrinEarProtocolMicro.WalkPlay!);
+        Assert.Equal([0x03, 0x05, 0x17, 0x0A, 0x01], micro.Skip(10).Select(step => (int)step.Report[2]));
         Assert.Equal([0x4B, 0x01, 0x03, 0x02, 0x00, 0xFA], max[10].Report[..6]);
         Assert.Equal(1, max[^1].Report[3]);
         Assert.Equal(0x18, max[0].Report[3]);

@@ -34,24 +34,37 @@ public sealed class DeviceBindingSettings
     {
         if (string.IsNullOrWhiteSpace(oldPath) || string.IsNullOrWhiteSpace(newPath)
             || string.Equals(oldPath, newPath, StringComparison.OrdinalIgnoreCase)) return false;
-        static string? Part(string path, string key)
-        {
-            var match = Regex.Match(path, $@"[#&]{key}_?([0-9a-f]+)(?=[#&])", RegexOptions.IgnoreCase);
-            return match.Success ? match.Groups[1].Value.ToUpperInvariant() : null;
-        }
         // Some devices change their USB ID with a mode (KA15: 0103 = UAC 1.0, 0104 = UAC 2.0). A profile lists those as
         // AlternateProductIds, and they all count as the same unit.
         static string? ModelPid(string path)
         {
-            var pid = Part(path, "pid");
+            var pid = PathId(path, "pid");
             if (pid is null || !ushort.TryParse(pid, System.Globalization.NumberStyles.HexNumber, null, out var id)) return pid;
             var primary = FiioDeviceProfiles.All.FirstOrDefault(p => p.AlternateProductIds?.Contains(id) == true)?.ProductId;
             return primary is ushort main ? main.ToString("X4") : pid;
         }
-        return Part(oldPath, "vid") is not null && Part(oldPath, "pid") is not null
-            && Part(oldPath, "vid") == Part(newPath, "vid")
+        return PathId(oldPath, "vid") is not null && PathId(oldPath, "pid") is not null
+            && PathId(oldPath, "vid") == PathId(newPath, "vid")
             && ModelPid(oldPath) == ModelPid(newPath)
-            && new[] { "mi", "col" }.All(key => Part(oldPath, key) == Part(newPath, key));
+            && (IsFiioSerialPath(newPath) || new[] { "mi", "col" }.All(key => PathId(oldPath, key) == PathId(newPath, key)));
+    }
+
+    /// <summary>
+    /// True when the path changed because the device itself did: another USB mode (KA15), or the K15 seen with or without its
+    /// USB audio cable. The same USB ID on another path can be a second identical unit, so it does not count.
+    /// </summary>
+    internal static bool IsSameUnitInAnotherMode(string? oldPath, string? newPath)
+        => IsSameModelOnNewPath(oldPath, newPath)
+           && (PathId(oldPath!, "pid") != PathId(newPath!, "pid") || IsFiioSerialPath(newPath!));
+
+    private static bool IsFiioSerialPath(string path)
+        => ushort.TryParse(PathId(path, "pid"), System.Globalization.NumberStyles.HexNumber, null, out var id)
+           && FiioDeviceProfiles.All.Any(p => p.UsesFiioSerial && p.HasProductId(id));
+
+    private static string? PathId(string path, string key)
+    {
+        var match = Regex.Match(path, $@"[#&\\]{key}_?([0-9a-f]+)(?=[#&\\])", RegexOptions.IgnoreCase);
+        return match.Success ? match.Groups[1].Value.ToUpperInvariant() : null;
     }
 
     public static DeviceBindingSettings Load()

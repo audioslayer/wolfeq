@@ -60,6 +60,23 @@
             <Setter Property="Foreground" Value="{DynamicResource WolfTextBrush}"/>
         </Style>
 
+        <!-- For text-only buttons on a solid fill. Plain string content picks up the TextBlock style above, so it would
+             ignore the button's own text colour. -->
+        <DataTemplate x:Key="ButtonTextTemplate">
+            <TextBlock Text="{Binding}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+        </DataTemplate>
+
+        <!-- Keyboard focus ring for controls whose own template has no focus state. -->
+        <Style x:Key="ControlFocusVisual">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border Margin="-2" CornerRadius="10" BorderBrush="{DynamicResource WolfGreenBrush}" BorderThickness="1.5"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Shared design tokens: corner radii and a small type scale. Prefer these over literals. -->
         <CornerRadius x:Key="RadiusControl">8</CornerRadius>
         <CornerRadius x:Key="RadiusCard">10</CornerRadius>
@@ -162,7 +179,8 @@
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Track" Property="Background" Value="{DynamicResource WolfGreenBrush}"/>
                                 <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource WolfGreenBrush}"/>
-                                <Setter TargetName="Thumb" Property="Background" Value="{DynamicResource WolfTextBrush}"/>
+                                <!-- Light in both themes: the light theme's text colour is too dark on the accent track. -->
+                                <Setter TargetName="Thumb" Property="Background" Value="#F0F5F7"/>
                                 <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -239,6 +257,7 @@
         </Style>
 
         <Style x:Key="OverlayCloseButton" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource ControlFocusVisual}"/>
             <Setter Property="Width" Value="32"/>
             <Setter Property="Height" Value="32"/>
             <Setter Property="MinHeight" Value="0"/>
@@ -451,14 +470,58 @@
             <Setter Property="Foreground" Value="#0A6C15"/>
         </Style>
 
+        <!-- Right-click menus. Text boxes get this one instead of the plain Windows menu. -->
+        <Style TargetType="{x:Type ContextMenu}">
+            <Setter Property="Foreground" Value="{DynamicResource WolfTextBrush}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="HasDropShadow" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ContextMenu}">
+                        <Border MinWidth="170" Padding="5" Margin="0,0,8,8" CornerRadius="10" Background="{DynamicResource WolfPanelBrush}"
+                                BorderBrush="{DynamicResource WolfLineSoftBrush}" BorderThickness="1" Effect="{StaticResource WolfComboShadow}">
+                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="{x:Type MenuItem}">
+            <Setter Property="Foreground" Value="{DynamicResource WolfTextBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type MenuItem}">
+                        <Border x:Name="Row" Background="Transparent" CornerRadius="7" Padding="10,7">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{TemplateBinding InputGestureText}" Foreground="{DynamicResource WolfMutedBrush}" FontSize="12" Margin="24,0,0,0" VerticalAlignment="Center"/>
+                                <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource WolfAccentHoverBrush}"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.42"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <ContextMenu x:Key="TextBoxMenu">
+            <MenuItem Command="Cut"/>
+            <MenuItem Command="Copy"/>
+            <MenuItem Command="Paste"/>
+            <MenuItem Command="SelectAll"/>
+        </ContextMenu>
+
         <Style TargetType="TextBox">
             <Setter Property="Background" Value="{DynamicResource WolfBgBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource WolfTextBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource WolfLineBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CaretBrush" Value="{DynamicResource WolfCyanBrush}"/>
+            <!-- WPF puts Padding on PART_ContentHost itself; the template must not add it again. 9 + the 2px caret gutter = the dropdowns' 11. -->
             <Setter Property="Padding" Value="9,6"/>
-            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="MinHeight" Value="36"/>
+            <Setter Property="ContextMenu" Value="{StaticResource TextBoxMenu}"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="SelectionBrush" Value="{DynamicResource WolfCyanDimBrush}"/>
             <Setter Property="Template">
@@ -470,7 +533,6 @@
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="9">
                             <ScrollViewer x:Name="PART_ContentHost"
-                                          Margin="{TemplateBinding Padding}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -490,6 +552,7 @@
         </Style>
 
         <Style x:Key="BandValueTextBox" TargetType="{x:Type TextBox}">
+            <Setter Property="ContextMenu" Value="{StaticResource TextBoxMenu}"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource WolfTextBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource WolfLineSoftBrush}"/>
@@ -539,6 +602,7 @@
         </ControlTemplate>
 
         <Style x:Key="HoverComboBox" TargetType="{x:Type ComboBox}">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource ControlFocusVisual}"/>
             <Setter Property="Foreground" Value="{DynamicResource WolfTextBrush}"/>
             <Setter Property="Background" Value="{DynamicResource WolfPanel2Brush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource WolfLineSoftBrush}"/>
@@ -588,6 +652,11 @@
                                 </Border>
                             </Popup>
                         </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.42"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -663,7 +732,8 @@
         <Style x:Key="WolfStepButton" TargetType="Button">
             <Setter Property="Width" Value="28"/>
             <Setter Property="Height" Value="28"/>
-            <Setter Property="Margin" Value="4,0"/>
+            <!-- Tight, so the value still fits between the buttons at the minimum window width. -->
+            <Setter Property="Margin" Value="1,0"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Foreground" Value="{DynamicResource WolfMutedBrush}"/>
@@ -800,8 +870,11 @@
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="7"
+                                MaxWidth="340" HorizontalAlignment="Left"
                                 Padding="{TemplateBinding Padding}">
-                            <ContentPresenter/>
+                            <ContentPresenter>
+                                <ContentPresenter.Resources><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style></ContentPresenter.Resources>
+                            </ContentPresenter>
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>
@@ -899,6 +972,7 @@
                                               Background="Transparent"
                                               BorderBrush="Transparent"
                                               Padding="12,10"
+                                              FocusVisualStyle="{StaticResource ControlFocusVisual}"
                                               HorizontalContentAlignment="Stretch">
                                     <ToggleButton.Template>
                                         <ControlTemplate TargetType="{x:Type ToggleButton}">

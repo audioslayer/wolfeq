@@ -14,7 +14,10 @@ public sealed record WalkPlayOptions(
     // No high shelf in the DSP: sent as the opposite low shelf, with the gain moved into the preamp.
     bool EmulateHighShelf = false,
     // The slot byte has no known meaning; it is sent back as read.
-    bool EchoSlot = false);
+    bool EchoSlot = false,
+    // Sends 05 and 17 before saving. devicePEQ names them erase flash and restore factory, and Contour saves the
+    // Protocol Max and SPACE II without them. Kept only where no save without them has been measured.
+    bool SendResetCommands = false);
 
 /// <summary>A KT Micro device. Its chip's USB IDs are shared, so the exact USB product name is required too.</summary>
 public sealed record KtMicroOptions(ushort VendorId, ushort ProductId, string ProductName);
@@ -754,7 +757,7 @@ public static class FiioDeviceProfiles
         SupportedFilterTypes = WalkPlayFilters,
         ImageId = null,
         IsVerified = false,
-        WalkPlay = new(CoefficientRateHz: 93750.0, EmulateHighShelf: true, EchoSlot: true)
+        WalkPlay = new(CoefficientRateHz: 93750.0, EmulateHighShelf: true, EchoSlot: true, SendResetCommands: true)
     };
 
     public static readonly FiioDeviceProfile MoondropEchoA = CrinEarProtocolMicro with

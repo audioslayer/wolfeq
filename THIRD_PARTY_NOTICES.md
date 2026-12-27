@@ -47,3 +47,29 @@ Equalizer APO is a separate program distributed alongside WolfEQ (mere aggregati
 ## Contour
 
 Device limits and USB IDs for the JadeAudio JIEZI, Snowsky Tiny A and Snowsky Retro Nano and the KA15, JA11 and Melody preamp level, plus the limits and save sequences for the TRN Black Pearl, CrinEar Protocol Max and Tanchjim SPACE II, as well as the peak and shelf Q scales and the limits, registers and save sequences for the CrinEar Protocol Micro, Moondrop Echo-A, JCALLY JM12 and Kiwi Ears AD1, come from measurements published by [Contour](https://github.com/Chronosauros/contour) (Apache License 2.0). No Contour code is included.
+
+## Phosphor Icons
+
+The icons in the app are from [Phosphor Icons](https://github.com/phosphor-icons/core), under the MIT License.
+
+MIT License
+
+Copyright (c) 2023 Phosphor Icons
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

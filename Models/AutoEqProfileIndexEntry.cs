@@ -17,4 +17,8 @@ public sealed record AutoEqProfileIndexEntry(
 
     public string ShortPath
         => Uri.UnescapeDataString(EncodedRelativePath).Replace('/', '\\');
+
+    /// <summary>AutoEq publishes the measurements for everything except crinacle.</summary>
+    public bool HasTargetCurve
+        => Provider == "AutoEQ" && InlineBands is null && !ShortPath.StartsWith("crinacle\\", StringComparison.OrdinalIgnoreCase);
 }

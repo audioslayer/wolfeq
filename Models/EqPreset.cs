@@ -4,6 +4,9 @@ namespace WolfEQ.Models;
 
 public sealed class EqPreset
 {
+    /// <summary>True when AutoEq published the measurement behind this preset, so its target line can be shown.</summary>
+    public bool HasTargetCurve => Services.AutoEqGitHubProfileService.FindMeasurementPath(this) is not null;
+
     public string Name { get; set; } = "Untitled";
     public string Category { get; init; } = "Manual";
     public string SourceName { get; init; } = "Manual";

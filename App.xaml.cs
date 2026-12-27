@@ -56,11 +56,20 @@ public partial class App : Application
                 window.Show();
                 try { _tray = new TrayIconService(window, _viewModel, RequestQuit); }
                 catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Tray initialization failed: {ex.Message}"); }
+                try
+                {
+                    _viewModel.StartHotkeys(new Win32HotkeyRegistrar(), () =>
+                        !_ready.Task.IsCompleted ? "WolfEQ is still starting."
+                        : System.Windows.Interop.ComponentDispatcher.IsThreadModal ? "A WolfEQ window is waiting for you."
+                        : null);
+                }
+                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Shortcuts unavailable: {ex.Message}"); }
                 if (devMode)
                 {
                     var viewModel = _viewModel;
                     _devMode = DevModeServer.Start(window, () => viewModel.Status);
                 }
+                _viewModel.StartOutputPresetSwitching();
                 _ = _viewModel.CheckForUpdatesQuietlyAsync();
                 await _viewModel.AutoConnectAndReadDeviceAsync();
                 _ready.TrySetResult();
@@ -120,8 +129,8 @@ public partial class App : Application
         if (_viewModel is not null && !_viewModel.IntegrationControlsEnabled)
         {
             RestoreEditor();
-            MessageBox.Show(MainWindow, "Wait for the current device operation to finish before quitting.",
-                "WolfEQ is busy", MessageBoxButton.OK, MessageBoxImage.Information);
+            WolfEQ.Views.WolfDialog.Confirm(MainWindow, new ConfirmationRequest(
+                "WolfEQ is busy", "Wait for the current device operation to finish before quitting.", "OK", CancelText: ""));
             return;
         }
         if (_viewModel?.HasUnsavedTrayEdits == true)
@@ -146,6 +155,9 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _viewModel?.RestoreVolumeBeforeExit();
+        _viewModel?.Hotkeys.Dispose();
+        _viewModel?.StopOutputPresetSwitching();
         _tray?.Dispose();
         _devMode?.Dispose();
         _automation?.Dispose();

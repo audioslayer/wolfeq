@@ -132,6 +132,16 @@ public sealed class EditorSessionState
         RaiseChanged();
     }
 
+    /// <summary>A/B compare put a held side back into the editor, together with the state it had.</summary>
+    public void RestoreSide(bool hasEdits, bool libraryDirty, bool inSync)
+    {
+        _hasEdits = hasEdits;
+        LibraryDirty = libraryDirty;
+        DeviceSyncState = TargetSlotId is null ? DeviceSyncState.Unknown
+            : inSync ? DeviceSyncState.InSync : DeviceSyncState.Modified;
+        RaiseChanged();
+    }
+
     /// <summary>The device profile changed; nothing known about the new device applies.</summary>
     public void Reset()
     {

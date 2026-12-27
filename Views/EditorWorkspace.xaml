@@ -2,6 +2,7 @@
     <UserControl.Resources>
         <controls:BandBrushConverter x:Key="BandBrush"/>
         <views:InverseBooleanConverter x:Key="InverseBoolean"/>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
         <!-- Band step arrows: no border; the glyph and a soft tint show hover and keyboard focus. -->
         <Style x:Key="BandArrowButton" TargetType="Button">
             <Setter Property="Width" Value="34"/>
@@ -68,32 +69,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="CapsuleCloseButton" TargetType="{x:Type Button}">
-            <Setter Property="Width" Value="30"/>
-            <Setter Property="Height" Value="30"/>
-            <Setter Property="MinHeight" Value="0"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{DynamicResource WolfMutedBrush}"/>
-            <Setter Property="FontSize" Value="19"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="{x:Type Button}">
-                        <Border x:Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="{StaticResource RadiusControl}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource WolfCyanDimBrush}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource WolfCyanBrush}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
         <Style x:Key="ToolsTab" TargetType="TabItem">
             <Setter Property="Foreground" Value="{DynamicResource WolfMutedBrush}"/>
             <Setter Property="Template">
@@ -154,6 +129,43 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+        <!-- A | B with the side in the editor filled in. -->
+        <Style x:Key="CompareLetter" TargetType="Border">
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}"/>
+            <Setter Property="Padding" Value="9,2"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource WolfMutedBrush}"/>
+        </Style>
+        <DataTemplate x:Key="CompareLetters">
+            <StackPanel Orientation="Horizontal">
+                <Border>
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource CompareLetter}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsCompareAActive}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource WolfGreenBrush}"/>
+                                    <Setter Property="TextElement.Foreground" Value="{DynamicResource WolfGreenContrastBrush}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="A" FontWeight="Bold" Foreground="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=Border}}"/>
+                </Border>
+                <Border Margin="2,0,0,0">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource CompareLetter}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsCompareBActive}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource WolfGreenBrush}"/>
+                                    <Setter Property="TextElement.Foreground" Value="{DynamicResource WolfGreenContrastBrush}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="B" FontWeight="Bold" Foreground="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=Border}}"/>
+                </Border>
+            </StackPanel>
+        </DataTemplate>
     </UserControl.Resources>
     <ScrollViewer x:Name="WorkspaceScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <Grid x:Name="WorkspaceGrid" MinHeight="760" Height="{Binding ActualHeight, ElementName=WorkspaceScroll}">
@@ -182,6 +194,26 @@
                                 <TextBlock Text="Spectrum" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </ToggleButton>
+                        <ToggleButton x:Name="TargetToggle" DockPanel.Dock="Left" Margin="6,0,0,0" Padding="9,3" Height="28" MinHeight="0" FontSize="12"
+                                      IsChecked="{Binding IsTargetCurveShown, Mode=TwoWay}" Visibility="{Binding CanShowTargetCurve, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                      Style="{StaticResource StudioMenuToggle}" AutomationProperties.Name="Show the EQ needed to reach the target"
+                                      ToolTip="Show the EQ this headphone needs to reach its target. The closer your curve is to that line, the closer you are. Above about 8 kHz it is only a rough guide. Downloads the measurement from AutoEq. It does not change the sound.">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="M10,1 A9,9 0 1 1 9.99,1 M10,6 A4,4 0 1 1 9.99,6" Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" StrokeThickness="1.7" Margin="0,0,8,0"/>
+                                <TextBlock Text="Target" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </ToggleButton>
+                        <Button x:Name="MatchTargetButton" DockPanel.Dock="Left" Content="Match" Margin="6,0,0,0" Padding="10,3" Height="28" MinHeight="0" FontSize="12" Style="{StaticResource AccentButton}"
+                                Command="{Binding MatchTargetCommand}" Visibility="{Binding CanMatchTarget, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                AutomationProperties.Name="Match the EQ to the target"
+                                ToolTip="Set your bands to follow the target line and lower the preamp so it can't clip. This replaces your current EQ. Undo brings it back."/>
+                        <Button x:Name="CompareSwitch" DockPanel.Dock="Left" Margin="8,0,0,0" Padding="3,2" Height="28" MinHeight="0" FontSize="12" Background="{DynamicResource WolfPanel2Brush}" Style="{StaticResource QuietButton}"
+                                Command="{Binding SwapCompareCommand}" Visibility="{Binding HasComparePreset, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                AutomationProperties.Name="{Binding CompareSwitchName}" ToolTip="{Binding CompareSwitchName}">
+                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CompareLetters}" Focusable="False"/>
+                        </Button>
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding MatchVolumeText}" Visibility="{Binding ShowCompareMatchNote, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                   Foreground="{DynamicResource WolfMutedBrush}" FontSize="12" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"/>
 
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <TextBlock Text="20 Hz to 20 kHz" Style="{StaticResource TinyLabel}" VerticalAlignment="Center" Margin="0,0,18,0"/>
@@ -190,7 +222,7 @@
                         </StackPanel>
                     </DockPanel>
                     <Grid Grid.Row="1" ClipToBounds="True">
-                        <controls:EqResponseGraphControl x:Name="Graph" MinHeight="0" Bands="{Binding Bands}" CompareBands="{Binding ComparePreset.Bands}" PreampDb="{Binding PreampDb}" IsInteractive="True" MinGainDb="{Binding SelectedDeviceProfile.MinGainDb}" MaxGainDb="{Binding SelectedDeviceProfile.MaxGainDb}" MinQ="{Binding SelectedDeviceProfile.MinQ}" MaxQ="{Binding SelectedDeviceProfile.MaxQ}"/>
+                        <controls:EqResponseGraphControl x:Name="Graph" MinHeight="0" Bands="{Binding Bands}" CompareBands="{Binding ComparePreset.Bands}" TargetCurve="{Binding TargetCurve}" PreampDb="{Binding PreampDb}" IsInteractive="True" MinGainDb="{Binding SelectedDeviceProfile.MinGainDb}" MaxGainDb="{Binding SelectedDeviceProfile.MaxGainDb}" MinQ="{Binding SelectedDeviceProfile.MinQ}" MaxQ="{Binding SelectedDeviceProfile.MaxQ}"/>
                     </Grid>
                     <Border x:Name="BandEditorCapsule" Grid.Row="2" MinHeight="70" Margin="0,12,0,0" Padding="4,12" BorderBrush="{DynamicResource WolfLineBrush}" BorderThickness="0,1,0,0">
                         <Border.Style>
@@ -204,7 +236,7 @@
                         </Border.Style>
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="240"/>
+                                <ColumnDefinition Width="190"/>
                                 <ColumnDefinition Width="1.15*"/>
                                 <ColumnDefinition Width="1.2*"/>
                                 <ColumnDefinition Width="*"/>
@@ -370,7 +402,9 @@
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
                                 <DockPanel Margin="12,4,4,6">
-                                    <Button DockPanel.Dock="Right" Content="×" Style="{StaticResource CapsuleCloseButton}" Click="ToolMenuItem_Click" AutomationProperties.Name="Close tools" ToolTip="Close tools"/>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource OverlayCloseButton}" Click="ToolMenuItem_Click" AutomationProperties.Name="Close tools" ToolTip="Close tools">
+                                        <Path Width="11" Height="11" Data="M 1,1 L 10,10 M 10,1 L 1,10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                    </Button>
                                     <TextBlock Text="EQ tools" Style="{StaticResource PanelTitle}" VerticalAlignment="Center"/>
                                 </DockPanel>
                                 <TabControl x:Name="ToolsTabs" Background="Transparent" BorderThickness="0" Padding="0" Grid.Row="1">
@@ -499,34 +533,48 @@
                                         </TabItem.HeaderTemplate>
                                         <ScrollViewer MaxHeight="430" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                             <StackPanel Margin="0,0,0,8">
-                                                <TextBlock Text="Save a reference, make changes, then switch between the two to compare." Foreground="{DynamicResource WolfMutedBrush}" TextWrapping="Wrap" Margin="12,12,12,8"/>
+                                                <TextBlock Text="Save the current EQ as A. Then change it or open another preset, and switch between the two." Foreground="{DynamicResource WolfMutedBrush}" TextWrapping="Wrap" Margin="12,12,12,8"/>
                                                 <Border Background="{DynamicResource WolfShellBrush}" CornerRadius="{StaticResource RadiusControl}" Padding="12" Margin="10,0,10,8">
-                                                    <TextBlock Text="{Binding CompareStatus}" Foreground="{DynamicResource WolfGreenBrush}" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding CompareStatus}" TextWrapping="Wrap">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{DynamicResource WolfMutedBrush}"/>
+                                                                <Style.Triggers><DataTrigger Binding="{Binding HasComparePreset}" Value="True"><Setter Property="Foreground" Value="{DynamicResource WolfGreenBrush}"/></DataTrigger></Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
                                                 </Border>
-                                                <Button Style="{StaticResource ToolActionButton}" Command="{Binding CaptureCompareCommand}" AutomationProperties.Name="Save current EQ for comparison" Margin="0,2" Padding="12,9">
+                                                <Button Style="{StaticResource ToolActionButton}" Command="{Binding CaptureCompareCommand}" AutomationProperties.Name="Save current EQ as A" Margin="0,2" Padding="12,9">
                                                     <DockPanel>
                                                         <Path Style="{StaticResource ToolGlyph}" DockPanel.Dock="Left" Data="M5,4 H15 V18 H3 V4 H5 M7,2 H13 V6 H7 Z"/>
                                                         <StackPanel>
-                                                            <TextBlock Text="Save current EQ for comparison" FontSize="13" FontWeight="SemiBold"/>
-                                                            <TextBlock Text="Keep a reference of the current settings." Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                                            <TextBlock Text="Save current EQ as A" FontSize="13" FontWeight="SemiBold"/>
+                                                            <TextBlock Text="What you change or open next is B." Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                                                         </StackPanel>
                                                     </DockPanel>
                                                 </Button>
-                                                <Button Style="{StaticResource ToolActionButton}" Command="{Binding SwapCompareCommand}" AutomationProperties.Name="Switch between EQs" IsEnabled="{Binding HasComparePreset}" Margin="0,2" Padding="12,9">
+                                                <Button Style="{StaticResource ToolActionButton}" Command="{Binding SwapCompareCommand}" AutomationProperties.Name="{Binding CompareSwitchName}" IsEnabled="{Binding HasComparePreset}" Margin="0,2" Padding="12,9">
                                                     <DockPanel>
                                                         <Path Style="{StaticResource ToolGlyph}" DockPanel.Dock="Left" Data="M2,6 H18 L14,2 M18,14 H2 L6,18"/>
+                                                        <ContentControl DockPanel.Dock="Right" Content="{Binding}" ContentTemplate="{StaticResource CompareLetters}" Focusable="False" VerticalAlignment="Center" FontSize="14"/>
                                                         <StackPanel>
-                                                            <TextBlock Text="Switch between EQs" FontSize="13" FontWeight="SemiBold"/>
-                                                            <TextBlock Text="Swap the editor settings with your saved reference." Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                                            <TextBlock Text="Switch between A and B" FontSize="13" FontWeight="SemiBold"/>
+                                                            <TextBlock Text="Unsaved changes on both are kept." Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                                                         </StackPanel>
                                                     </DockPanel>
                                                 </Button>
-                                                <Button Style="{StaticResource ToolActionButton}" Command="{Binding ClearCompareCommand}" AutomationProperties.Name="Clear saved comparison" IsEnabled="{Binding HasComparePreset}" Margin="0,2" Padding="12,9">
+                                                <StackPanel Margin="12,8,12,10">
+                                                    <CheckBox x:Name="MatchVolume" IsChecked="{Binding MatchCompareVolume}" IsEnabled="{Binding CanMatchCompareVolume}" AutomationProperties.Name="Match volume" AutomationProperties.HelpText="{Binding MatchVolumeText}">
+                                                        <TextBlock Text="Match volume" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource WolfTextBrush}"/>
+                                                    </CheckBox>
+                                                    <TextBlock Text="{Binding MatchVolumeText}" Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="23,3,0,0"/>
+                                                </StackPanel>
+                                                <Button Style="{StaticResource ToolActionButton}" Command="{Binding ClearCompareCommand}" AutomationProperties.Name="Clear comparison" IsEnabled="{Binding HasComparePreset}" Margin="0,2" Padding="12,9">
                                                     <DockPanel>
                                                         <Path Style="{StaticResource ToolGlyph}" DockPanel.Dock="Left" Data="M4,4 L16,16 M16,4 L4,16"/>
                                                         <StackPanel>
-                                                            <TextBlock Text="Clear saved comparison" FontSize="13" FontWeight="SemiBold"/>
-                                                            <TextBlock Text="Remove the saved copy. Your current EQ stays." Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                                            <TextBlock Text="Clear comparison" FontSize="13" FontWeight="SemiBold"/>
+                                                            <TextBlock Text="Your current EQ stays." Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                                                         </StackPanel>
                                                     </DockPanel>
                                                 </Button>

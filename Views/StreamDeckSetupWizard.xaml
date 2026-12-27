@@ -66,6 +66,7 @@
             <Setter Property="Background" Value="{DynamicResource WolfGreenBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource WolfGreenBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource WolfGreenContrastBrush}"/>
+            <Setter Property="ContentTemplate" Value="{StaticResource ButtonTextTemplate}"/>
         </Style>
 
         <!-- A USER slot as a Stream Deck key (same look as Settings › Shortcuts). -->
@@ -80,9 +81,9 @@
                                 </Border>
                                 <Border Height="3" CornerRadius="2" Background="{Binding Glow}" VerticalAlignment="Top" Margin="16,9,16,0"/>
                                 <StackPanel VerticalAlignment="Center" Margin="4,8,4,0">
-                                    <TextBlock Text="{Binding Label}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource WolfTextBrush}"/>
+                                    <TextBlock Text="{Binding Label}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#F0F5F7"/>
                                     <TextBlock Text="{Binding Subtitle}" FontSize="11" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="60"
-                                               Foreground="{DynamicResource WolfMutedBrush}" Margin="0,2,0,0"
+                                               Foreground="#A7BDC9" Margin="0,2,0,0"
                                                Visibility="{Binding Converter={StaticResource SubtitleVisibility}}"/>
                                 </StackPanel>
                             </Grid>

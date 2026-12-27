@@ -20,6 +20,7 @@ public partial class LibraryPanel : UserControl
     public LibraryPanel()
     {
         InitializeComponent();
+        IsVisibleChanged += (_, _) => { if (DataContext is MainViewModel model) model.IsLibraryShown = IsVisible; };
     }
 
     /// <summary>Raised when the user clicks the panel's ✕ button.</summary>

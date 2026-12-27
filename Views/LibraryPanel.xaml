@@ -52,10 +52,23 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <controls:EqCurveThumbnail Grid.RowSpan="2" Bands="{Binding Bands}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                <!-- The name uses the whole row until the row buttons show; favorites keep room for their star. -->
                 <TextBlock Grid.Column="1" Text="{Binding Name}"
+                           ToolTip="{Binding Name}"
                            FontSize="13"
                            FontWeight="SemiBold"
-                           TextTrimming="CharacterEllipsis"/>
+                           TextTrimming="CharacterEllipsis">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                            <Setter Property="Grid.ColumnSpan" Value="4"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"><Setter Property="Grid.ColumnSpan" Value="1"/></DataTrigger>
+                                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"><Setter Property="Grid.ColumnSpan" Value="1"/></DataTrigger>
+                                <DataTrigger Binding="{Binding IsFavorite}" Value="True"><Setter Property="Grid.ColumnSpan" Value="1"/></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
                 <!-- Row favorite: a filled star stays visible on favorites; others show an outline on hover or selection. -->
                 <Button x:Name="RowFavoriteButton" Grid.Column="2" Grid.RowSpan="2" Width="30" Height="30" Margin="8,0,0,0" VerticalAlignment="Center" Cursor="Hand" Focusable="False"
                         Command="{Binding DataContext.ToggleLibraryFavoriteCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}">
@@ -154,6 +167,7 @@
                     <TextBlock Text="{Binding Category}"
                                Style="{StaticResource TinyLabel}"
                                DockPanel.Dock="Left"/>
+                    <Path DockPanel.Dock="Left" Margin="7,0,0,0" Data="M10,1 A9,9 0 1 1 9.99,1 M10,6 A4,4 0 1 1 9.99,6" Width="11" Height="11" Stretch="Uniform" Stroke="{DynamicResource WolfGreenBrush}" StrokeThickness="1.3" VerticalAlignment="Center" ToolTip="Has a target line" Visibility="{Binding HasTargetCurve, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                     <TextBlock Text="{Binding PreampDb, StringFormat={}{0:+0.0;-0.0;0.0} dB}"
                                Style="{StaticResource TinyLabel}"
                                HorizontalAlignment="Right"/>
@@ -173,14 +187,14 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="{Binding Name}"
+                           ToolTip="{Binding Name}"
                            FontSize="13"
                            FontWeight="SemiBold"
                            TextTrimming="CharacterEllipsis"/>
-                <TextBlock Grid.Row="1"
-                           Text="{Binding SourceSummary}"
-                           Style="{StaticResource TinyLabel}"
-                           TextTrimming="CharacterEllipsis"
-                           Margin="0,3,0,0"/>
+                <DockPanel Grid.Row="1" Margin="0,3,0,0" LastChildFill="False">
+                    <TextBlock Text="{Binding SourceSummary}" Style="{StaticResource TinyLabel}" TextTrimming="CharacterEllipsis"/>
+                    <Path Margin="7,0,0,0" Data="M10,1 A9,9 0 1 1 9.99,1 M10,6 A4,4 0 1 1 9.99,6" Width="11" Height="11" Stretch="Uniform" Stroke="{DynamicResource WolfGreenBrush}" StrokeThickness="1.3" VerticalAlignment="Center" ToolTip="Has a target line" Visibility="{Binding HasTargetCurve, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                </DockPanel>
                 <!-- Provider badge: AutoEq green, OPRA cyan. -->
                 <Border Grid.Column="1" Grid.RowSpan="2" VerticalAlignment="Center" Margin="10,0,0,0" CornerRadius="9" BorderThickness="1" Padding="7,1">
                     <Border.Style><Style TargetType="Border"><Setter Property="BorderBrush" Value="{DynamicResource WolfGreenBrush}"/><Style.Triggers><DataTrigger Binding="{Binding Provider}" Value="OPRA"><Setter Property="BorderBrush" Value="{DynamicResource WolfCyanBrush}"/></DataTrigger></Style.Triggers></Style></Border.Style>
@@ -299,27 +313,10 @@
             <Setter Property="Margin" Value="4,0,0,0"/>
         </Style>
 
-        <!-- Search box with a leading icon and an overlaid placeholder. The shared TextBox template also binds
-             Padding onto PART_ContentHost.Margin, and WPF applies TextBox.Padding to the host itself, so the inset
-             doubled (typed text sat ~32px right of the placeholder). This template applies Padding once. -->
+        <!-- Search box with a leading icon and an overlaid placeholder. -->
         <Style x:Key="LibrarySearchTextBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
             <Setter Property="Height" Value="38"/>
             <Setter Property="Padding" Value="32,0,10,0"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="{x:Type TextBox}">
-                        <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource RadiusControl}">
-                            <ScrollViewer x:Name="PART_ContentHost" Focusable="False" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource WolfLineSoftBrush}"/></Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource WolfGreenBrush}"/></Trigger>
-                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.42"/></Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
         </Style>
         <!-- Placeholder inset = 1px border + 32px padding + the 2px caret gutter WPF adds before the first glyph. -->
         <Thickness x:Key="SearchPlaceholderMargin">35,0,10,0</Thickness>
@@ -344,7 +341,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <Border Width="36" Height="36" Background="{DynamicResource WolfAccentHoverBrush}" BorderBrush="{DynamicResource WolfGreenBrush}" BorderThickness="1" CornerRadius="9">
+                <Border Width="36" Height="36" Background="{DynamicResource WolfAccentHoverBrush}" BorderBrush="{DynamicResource WolfLineSoftBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}">
                     <controls:PhosphorIcon IconName="Folder" IconSize="18" IconBrush="{DynamicResource WolfGreenBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
                 <StackPanel Grid.Column="1" Margin="11,0,12,0" VerticalAlignment="Center">
@@ -520,7 +517,7 @@
                     </Border>
                 </Popup>
 
-                <Button x:Name="CloseButton" Grid.Column="4" Style="{StaticResource OverlayCloseButton}" VerticalAlignment="Center" ToolTip="Close the library" Click="CloseButton_Click">
+                <Button x:Name="CloseButton" Grid.Column="4" Style="{StaticResource OverlayCloseButton}" VerticalAlignment="Center" ToolTip="Close the library" AutomationProperties.Name="Close the library" Click="CloseButton_Click">
                     <Path Width="11" Height="11" Data="M 1,1 L 10,10 M 10,1 L 1,10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                 </Button>
             </Grid>
@@ -732,20 +729,20 @@
                                 <TabControl x:Name="OnlinePreviewTabs" Height="270" SelectedIndex="0" BorderThickness="0" Background="Transparent" Padding="0">
                                     <TabControl.Template><ControlTemplate TargetType="TabControl"><ContentPresenter ContentSource="SelectedContent"/></ControlTemplate></TabControl.Template>
                                     <TabItem x:Name="PreviewCurveTab" Header="Curve">
-                                        <controls:EqResponseGraphControl x:Name="LibraryPreviewGraph" Bands="{Binding LibraryDetailPreset.Bands}" PreampDb="{Binding LibraryDetailPreset.PreampDb, TargetNullValue=0}" IsInteractive="False" MinGainDb="-12" MaxGainDb="12" MinHeight="0"/>
+                                        <controls:EqResponseGraphControl x:Name="LibraryPreviewGraph" Bands="{Binding LibraryDetailPreset.Bands}" TargetCurve="{Binding LibraryTargetCurve}" PreampDb="{Binding LibraryDetailPreset.PreampDb, TargetNullValue=0}" IsInteractive="False" MinGainDb="-12" MaxGainDb="12" MinHeight="0"/>
                                     </TabItem>
                                     <TabItem x:Name="PreviewTableTab" Header="Bands">
                                         <DataGrid x:Name="OnlinePreviewTable" ItemsSource="{Binding LibraryDetailPreset.Bands}" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" CanUserResizeColumns="False" CanUserResizeRows="False" HeadersVisibility="Column" RowHeaderWidth="0" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource WolfLineBrush}" BorderThickness="0" Background="{DynamicResource WolfBgBrush}" RowBackground="{DynamicResource WolfBgBrush}" AlternatingRowBackground="{DynamicResource WolfShellBrush}" FontSize="12" RowHeight="29" ColumnHeaderHeight="28" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Preset band settings">
                                             <DataGrid.RowStyle><Style TargetType="DataGridRow"><Setter Property="MinHeight" Value="0"/><Setter Property="Height" Value="29"/></Style></DataGrid.RowStyle>
-                                            <DataGrid.Resources><Style TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="6,0"/></Style></DataGrid.Resources>
+                                            <DataGrid.Resources><Style x:Key="PreviewCell" TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="6,0"/></Style></DataGrid.Resources>
                                             <DataGrid.ColumnHeaderStyle><Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="{DynamicResource WolfPanel2Brush}"/><Setter Property="Foreground" Value="{DynamicResource WolfMutedBrush}"/><Setter Property="Padding" Value="6,4"/><Setter Property="BorderThickness" Value="0"/></Style></DataGrid.ColumnHeaderStyle>
                                             <DataGrid.Columns>
-                                                <DataGridTextColumn Header="#" Binding="{Binding Number}" Width="34"/>
-                                                <DataGridTemplateColumn Header="State" Width="56" SortMemberPath="Enabled"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock VerticalAlignment="Center" Margin="6,0"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Text" Value="On"/><Setter Property="Foreground" Value="{DynamicResource WolfGreenBrush}"/><Style.Triggers><DataTrigger Binding="{Binding Enabled}" Value="False"><Setter Property="Text" Value="Off"/><Setter Property="Foreground" Value="{DynamicResource WolfDimBrush}"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-                                                <DataGridTextColumn Header="Filter" Binding="{Binding FilterType, Converter={StaticResource EqFilterTypeName}}" Width="*"/>
-                                                <DataGridTextColumn Header="Hz" Binding="{Binding FrequencyHz, StringFormat={}{0:N0}}" Width="80"/>
-                                                <DataGridTextColumn Header="Gain" Binding="{Binding GainDb, StringFormat={}{0:+0.0;-0.0;0.0}}" Width="70"/>
-                                                <DataGridTextColumn Header="Q" Binding="{Binding Q, StringFormat={}{0:F2}}" Width="60"/>
+                                                <DataGridTextColumn Header="#" Binding="{Binding Number}" Width="40" ElementStyle="{StaticResource PreviewCell}"/>
+                                                <DataGridTemplateColumn Header="State" Width="60" SortMemberPath="Enabled"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock VerticalAlignment="Center" Margin="6,0"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Text" Value="On"/><Setter Property="Foreground" Value="{DynamicResource WolfGreenBrush}"/><Style.Triggers><DataTrigger Binding="{Binding Enabled}" Value="False"><Setter Property="Text" Value="Off"/><Setter Property="Foreground" Value="{DynamicResource WolfDimBrush}"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                                                <DataGridTextColumn Header="Filter" Binding="{Binding FilterType, Converter={StaticResource EqFilterTypeName}}" Width="100" ElementStyle="{StaticResource PreviewCell}"/>
+                                                <DataGridTextColumn Header="Hz" Binding="{Binding FrequencyHz, StringFormat={}{0:N0}}" Width="80" ElementStyle="{StaticResource PreviewCell}"/>
+                                                <DataGridTextColumn Header="Gain" Binding="{Binding GainDb, StringFormat={}{0:+0.0;-0.0;0.0}}" Width="75" ElementStyle="{StaticResource PreviewCell}"/>
+                                                <DataGridTextColumn Header="Q" Binding="{Binding Q, StringFormat={}{0:F2}}" Width="*" MinWidth="60" ElementStyle="{StaticResource PreviewCell}"/>
                                             </DataGrid.Columns>
                                         </DataGrid>
                                     </TabItem>
@@ -777,24 +774,24 @@
                         <Grid>
                             <!-- Saved preset actions -->
                             <DockPanel LastChildFill="False" Visibility="{Binding IsLocalLibraryTab, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <Button x:Name="OpenPresetButton" Click="OpenPresetButton_Click" Padding="16,9" Margin="0,0,8,0" ToolTip="Open this preset in the editor">
+                                <Button x:Name="OpenPresetButton" Click="OpenPresetButton_Click" Padding="12,9" Margin="0,0,8,0" ToolTip="Open this preset in the editor">
                                     <Button.Style><Style TargetType="Button" BasedOn="{StaticResource SavePresetButton}"><Style.Triggers><DataTrigger Binding="{Binding LibrarySelection}" Value="{x:Null}"><Setter Property="IsEnabled" Value="False"/></DataTrigger></Style.Triggers></Style></Button.Style>
                                     <StackPanel Orientation="Horizontal"><controls:PhosphorIcon IconName="SlidersHorizontal" IconSize="16" IconBrush="{DynamicResource WolfGreenContrastBrush}" Margin="0,0,8,0"/><TextBlock Text="Open in editor" Foreground="{DynamicResource WolfGreenContrastBrush}"/></StackPanel>
                                 </Button>
-                                <Button Content="Duplicate" Command="{Binding DuplicatePresetCommand}" Style="{StaticResource AccentButton}" Padding="14,9" Margin="0,0,8,0" ToolTip="Make a copy of this preset"/>
-                                <Button Content="Write to USER slot" Command="{Binding WriteLibraryPresetToSlotCommand}" Style="{StaticResource AccentButton}" Padding="14,9" ToolTip="Write this preset to the selected device slot"
+                                <Button Content="Duplicate" Command="{Binding DuplicatePresetCommand}" Style="{StaticResource AccentButton}" Padding="10,9" Margin="0,0,8,0" ToolTip="Make a copy of this preset"/>
+                                <Button Content="Write to USER slot" Command="{Binding WriteLibraryPresetToSlotCommand}" Style="{StaticResource AccentButton}" Padding="10,9" Margin="0" ToolTip="Write this preset to the selected device slot"
                                         Visibility="{Binding IsHardwareDeviceSelected, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                                <Button DockPanel.Dock="Right" Content="Delete" Command="{Binding DeletePresetCommand}" Style="{StaticResource QuietButton}" Foreground="{DynamicResource WolfDangerBrush}" Padding="12,9" ToolTip="Delete this preset" AutomationProperties.Name="Delete preset"/>
+                                <Button DockPanel.Dock="Right" Content="Delete" Command="{Binding DeletePresetCommand}" Style="{StaticResource QuietButton}" Foreground="{DynamicResource WolfDangerBrush}" ContentTemplate="{StaticResource ButtonTextTemplate}" Padding="10,9" Margin="0" ToolTip="Delete this preset" AutomationProperties.Name="Delete preset"/>
                             </DockPanel>
                             <!-- Online preset actions -->
                             <DockPanel LastChildFill="False" Visibility="{Binding IsOnlineLibraryTab, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <Button Command="{Binding LoadOnlineProfileIntoEditorCommand}" Style="{StaticResource SavePresetButton}" Padding="16,9" Margin="0,0,8,0" ToolTip="Save this profile and open it in the editor">
+                                <Button Command="{Binding LoadOnlineProfileIntoEditorCommand}" Style="{StaticResource SavePresetButton}" Padding="12,9" Margin="0,0,8,0" ToolTip="Save this profile and open it in the editor">
                                     <StackPanel Orientation="Horizontal"><controls:PhosphorIcon IconName="SlidersHorizontal" IconSize="16" IconBrush="{DynamicResource WolfGreenContrastBrush}" Margin="0,0,8,0"/><TextBlock Text="Open in editor" Foreground="{DynamicResource WolfGreenContrastBrush}"/></StackPanel>
                                 </Button>
-                                <Button Command="{Binding ImportGitHubProfileCommand}" Style="{StaticResource AccentButton}" Padding="14,9" Margin="0,0,8,0" ToolTip="Save this profile to My Library">
+                                <Button Command="{Binding ImportGitHubProfileCommand}" Style="{StaticResource AccentButton}" Padding="10,9" Margin="0,0,8,0" ToolTip="Save this profile to My Library">
                                     <StackPanel Orientation="Horizontal"><controls:PhosphorIcon IconName="Plus" IconSize="13" IconBrush="{DynamicResource WolfGreenBrush}" Margin="0,0,7,0"/><TextBlock Text="Save to My Library"/></StackPanel>
                                 </Button>
-                                <Button Content="Write to USER slot" Command="{Binding WriteOnlineProfileToSlotCommand}" Style="{StaticResource AccentButton}" Padding="14,9" ToolTip="Save this profile and write it to the selected device slot"
+                                <Button Content="Write to USER slot" Command="{Binding WriteOnlineProfileToSlotCommand}" Style="{StaticResource AccentButton}" Padding="10,9" Margin="0" ToolTip="Save this profile and write it to the selected device slot"
                                         Visibility="{Binding IsHardwareDeviceSelected, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                             </DockPanel>
                         </Grid>

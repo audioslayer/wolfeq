@@ -38,7 +38,7 @@
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
                     <Button x:Name="CancelButton" Content="Cancel" Style="{StaticResource QuietButton}" Padding="16,8" Margin="0,0,8,0" IsCancel="True" Click="CancelButton_Click"/>
-                    <Button x:Name="ConfirmButton" Padding="16,8" Click="ConfirmButton_Click">
+                    <Button x:Name="ConfirmButton" ContentTemplate="{StaticResource ButtonTextTemplate}" Padding="16,8" Click="ConfirmButton_Click">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border x:Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">

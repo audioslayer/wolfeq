@@ -191,6 +191,7 @@ public sealed partial class MainViewModel
 
     private void RaiseLibraryDetailChanged()
     {
+        RefreshLibraryTargetCurve();
         OnPropertyChanged(nameof(LibraryDetailPreset));
         OnPropertyChanged(nameof(LibraryDetailTitle));
         OnPropertyChanged(nameof(LibraryDetailSubtitle));

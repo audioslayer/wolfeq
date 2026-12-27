@@ -84,6 +84,7 @@ public sealed partial class MainViewModel
         AddLog(Status);
 
         RenameSystemEqLastApplied(oldName, trimmed);
+        RenameOutputPresets(preset, oldName);
         NotifyLibraryPresetChanged(preset);
         return true;
     }

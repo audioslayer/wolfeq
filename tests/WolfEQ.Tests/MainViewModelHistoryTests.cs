@@ -48,7 +48,7 @@ public sealed class MainViewModelHistoryTests
     }
 
     [Fact]
-    public void OptimizeHeadroom_MatchesStrongestEnabledBoost()
+    public void OptimizeHeadroom_CoversTheCombinedCurve()
     {
         var viewModel = new MainViewModel();
         foreach (var band in viewModel.Bands)
@@ -57,20 +57,23 @@ public sealed class MainViewModelHistoryTests
             band.GainDb = 0;
         }
 
+        viewModel.Bands[0].FrequencyHz = viewModel.Bands[1].FrequencyHz = 100;
         viewModel.Bands[0].GainDb = 2.5;
         viewModel.Bands[1].GainDb = 4.0;
+        viewModel.Bands[2].FrequencyHz = 16000;
+        viewModel.Bands[2].Q = 10;
         viewModel.Bands[2].GainDb = -7.0;
         viewModel.Bands[3].GainDb = 8.0;
         viewModel.Bands[3].Enabled = false;
         viewModel.PreampDb = 0;
 
-        Assert.Equal(4.0, viewModel.MaxEnabledBoostDb);
-        Assert.Equal(-4.0, viewModel.RecommendedPreampDb);
-        Assert.Equal("Peak +4.0 dB → preamp -4.0 dB", viewModel.OptimizedHeadroomPreviewText);
+        Assert.Equal(6.5, viewModel.PeakBoostDb);
+        Assert.Equal(-6.5, viewModel.RecommendedPreampDb);
+        Assert.Equal("Peak +6.5 dB → preamp -6.5 dB", viewModel.OptimizedHeadroomPreviewText);
 
         viewModel.ApplyAutoHeadroomCommand.Execute(null);
 
-        Assert.Equal(-4.0, viewModel.PreampDb);
+        Assert.Equal(-6.5, viewModel.PreampDb);
         Assert.Equal("0.0 dB margin", viewModel.HeadroomMarginText);
         Assert.Equal("Safe headroom", viewModel.HeadroomGuardianTitle);
     }

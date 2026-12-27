@@ -156,7 +156,7 @@
                                 </Button>
                             </DataTemplate></ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBlock Text="Plug in a FiiO device to see it here." Style="{StaticResource TinyLabel}" Margin="12,6,12,4"
+                        <TextBlock Text="Plug in a supported device to see it here." Style="{StaticResource TinyLabel}" Margin="12,6,12,4"
                                    Visibility="{Binding HasOnlySystemEqQuickDevice, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                         <Border Height="1" Background="{DynamicResource WolfLineBrush}" Margin="6,6"/>
                         <Button x:Name="ManageDevicesButton" Style="{StaticResource SlotMenuItem}" Click="DeviceSettings_Click" AutomationProperties.Name="Manage devices">
@@ -241,10 +241,11 @@
                             <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto">
                                 <ItemsControl x:Name="SlotItems" ItemsSource="{Binding DeviceUserPresets}">
                                     <ItemsControl.ItemTemplate><DataTemplate>
+                                        <Grid>
                                         <Button Style="{StaticResource SlotRowItem}" Click="SlotMenuItem_Click"
                                                 Command="{Binding DataContext.SwitchSlotCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
                                                 AutomationProperties.Name="{Binding SlotLabel}">
-                                            <Grid>
+                                            <Grid Margin="0,0,32,0">
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                                 <Border Width="24" Height="24" CornerRadius="{StaticResource RadiusControl}" Background="{DynamicResource WolfPanel2Brush}" BorderBrush="{DynamicResource WolfLineSoftBrush}" BorderThickness="1" Margin="0,0,10,0" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding Slot}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource WolfMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -254,7 +255,7 @@
                                                     <TextBlock Style="{StaticResource SlotSubtitleText}"/>
                                                 </StackPanel>
                                                 <Path Grid.Column="2" Data="M0,5 L4,9 L12,0" Stroke="{DynamicResource WolfGreenBrush}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                                      VerticalAlignment="Center" Margin="10,0,4,0">
+                                                      VerticalAlignment="Center" Margin="10,0,0,0">
                                                     <Path.Style>
                                                         <Style TargetType="Path">
                                                             <Setter Property="Visibility" Value="Hidden"/>
@@ -273,18 +274,25 @@
                                                 </Path>
                                             </Grid>
                                         </Button>
+                                        <!-- Beside the row, not inside it: naming a slot must never switch to it, and it works while the device is unplugged. -->
+                                        <Button x:Name="RowRenameSlotButton" HorizontalAlignment="Right" VerticalAlignment="Center" Width="30" Height="30" Margin="0,0,5,0" Cursor="Hand" Click="RenameSlot_Click" CommandParameter="{Binding}"
+                                                AutomationProperties.Name="{Binding SlotLabel, StringFormat=Rename {0}}" ToolTip="Rename this slot">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border x:Name="Chrome" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}">
+                                                        <Path x:Name="Glyph" Data="M3,17 L3,13.5 L13,3.5 L16.5,7 L6.5,17 Z M11,5.5 L14.5,9" Width="13" Height="13" Stretch="Uniform" StrokeThickness="1.4" StrokeLineJoin="Round" Stroke="{DynamicResource WolfMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="Background" Value="{DynamicResource WolfAccentHoverBrush}"/><Setter TargetName="Glyph" Property="Stroke" Value="{DynamicResource WolfGreenBrush}"/></Trigger>
+                                                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource WolfGreenBrush}"/></Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                        </Button>
+                                        </Grid>
                                     </DataTemplate></ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </ScrollViewer>
-                            <StackPanel Visibility="{Binding IsHardwareDeviceSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <Border Height="1" Background="{DynamicResource WolfLineBrush}" Margin="6,6"/>
-                                <Button x:Name="NameSlotButton" Style="{StaticResource SlotRowItem}" Click="NameSlot_Click" AutomationProperties.Name="Name this slot">
-                                    <DockPanel>
-                                        <Path DockPanel.Dock="Right" Data="M0,0 L4,4 L0,8" Stroke="{DynamicResource WolfMutedBrush}" StrokeThickness="1.5" VerticalAlignment="Center"/>
-                                        <TextBlock Text="Name this slot..." FontSize="13" Foreground="{DynamicResource WolfTextBrush}"/>
-                                    </DockPanel>
-                                </Button>
-                            </StackPanel>
                         </StackPanel>
                     </Border>
                 </Popup>
@@ -355,7 +363,7 @@
                             <TextBlock x:Name="LibrarySaveError" Foreground="{DynamicResource WolfWarningBrush}" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,8,0,0"/>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
                                 <Button Content="Cancel" Style="{StaticResource QuietButton}" Click="CancelLibrarySave_Click"/>
-                                <Button Content="Save" Style="{StaticResource SavePresetButton}" Click="ConfirmLibrarySave_Click" MinWidth="80"/>
+                                <Button Content="Save" Style="{StaticResource SavePresetButton}" ContentTemplate="{StaticResource ButtonTextTemplate}" Click="ConfirmLibrarySave_Click" MinWidth="80"/>
                             </StackPanel>
                         </StackPanel>
                     </Border>

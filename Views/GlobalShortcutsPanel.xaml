@@ -1,0 +1,68 @@
+<UserControl x:Class="WolfEQ.Views.GlobalShortcutsPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:WolfEQ.Controls"
+             Focusable="False"
+             IsVisibleChanged="Panel_IsVisibleChanged">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+    </UserControl.Resources>
+    <StackPanel>
+        <StackPanel Orientation="Horizontal">
+            <TextBlock Text="Keyboard shortcuts" Style="{StaticResource CardTitle}"/>
+            <controls:HelpTip Title="Keyboard shortcuts" Text="Next and previous step through the USER slots on your device, or through your presets in Software EQ (favorites first). With unsaved changes they do nothing, so you never lose an edit."/>
+        </StackPanel>
+        <TextBlock Text="These work in any app, even when WolfEQ is in the tray. Other apps can't use the same keys while WolfEQ is running."
+                   Style="{StaticResource DimText}" Margin="0,4,0,8"/>
+        <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="34"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="{Binding Label}" Foreground="{DynamicResource WolfTextBrush}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0"/>
+                        <Button Grid.Column="2" Content="{Binding KeysText}" MinWidth="170" MinHeight="32" Padding="10,5"
+                                Click="Record_Click" PreviewKeyDown="Record_PreviewKeyDown" PreviewKeyUp="Record_PreviewKeyUp"
+                                LostKeyboardFocus="Record_LostKeyboardFocus" InputMethod.IsInputMethodEnabled="False"
+                                ToolTip="Click, then press the keys you want"
+                                AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.HelpText="{Binding Message}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsRecording}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource WolfAccentHoverBrush}"/>
+                                            <Setter Property="BorderBrush" Value="{DynamicResource WolfGreenBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Grid.Column="1" Style="{StaticResource QuietButton}" Click="Clear_Click" Content="&#x00D7;" FontSize="16" MinWidth="0" Padding="6,2" Margin="0,0,4,0"
+                                Visibility="{Binding HasGesture, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                ToolTip="Clear" AutomationProperties.Name="{Binding Label, StringFormat='Clear shortcut: {0}'}"/>
+                        <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Text="{Binding Message}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,4"
+                                   Visibility="{Binding HasMessage, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource WolfMutedBrush}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsProblem}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource WolfWarningBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

@@ -65,7 +65,7 @@ public sealed partial class MainViewModel
             {
                 // A separate service instance: DetectUsbAsync records what it matched on the
                 // instance, and the menu must never change the live connection's profile or path.
-                var result = await new FiioK13DeviceService().DetectUsbAsync();
+                var result = await new FiioK13DeviceService { SelectedProfile = SelectedDeviceProfile }.DetectUsbAsync();
                 candidates = FiioK13DeviceService.GetSelectableDevices(result.Candidates);
             }
 
@@ -177,6 +177,9 @@ public sealed partial class MainViewModel
         }
     }
 
+    // The switch connects and loads by itself, so the profile setter must not start a second load.
+    private bool _isQuickSwitching;
+
     private async Task SwitchToQuickDeviceAsync(QuickDeviceOption option)
     {
         // A moved unit also counts as current, but its new path still has to be saved.
@@ -204,7 +207,9 @@ public sealed partial class MainViewModel
         }
 
         // The profile setter asks about unsaved edits itself; a "no" leaves the profile unchanged.
-        SelectedDeviceProfile = option.Profile;
+        _isQuickSwitching = true;
+        try { SelectedDeviceProfile = option.Profile; }
+        finally { _isQuickSwitching = false; }
         if (!ReferenceEquals(SelectedDeviceProfile, option.Profile))
         {
             return;

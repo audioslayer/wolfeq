@@ -37,7 +37,7 @@
             <Setter Property="CornerRadius" Value="13"/>
             <Setter Property="Height" Value="26"/>
             <Setter Property="Padding" Value="10,0,11,0"/>
-            <Setter Property="Background" Value="#14FFFFFF"/>
+            <Setter Property="Background" Value="{DynamicResource WolfLineBrush}"/>
         </Style>
         <!-- Chip buttons: drop the app-wide button minimum height so every chip is the same 26 px pill. -->
         <Style x:Key="HeroChipButton" TargetType="Button">
@@ -147,7 +147,7 @@
                             <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                         </Style.Triggers></Style></controls:PhosphorIcon.Style>
                     </controls:PhosphorIcon>
-                    <ContentPresenter Content="{Binding}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/>
                 </StackPanel>
             </DataTemplate></Setter.Value></Setter>
         </Style>
@@ -192,6 +192,7 @@
                         VerticalAlignment="Center"
                         HorizontalAlignment="Right"
                         ToolTip="Close settings"
+                        AutomationProperties.Name="Close settings"
                         Click="CloseButton_Click">
                     <Path Width="11"
                           Height="11"
@@ -443,7 +444,7 @@
                                         </StackPanel>
                                     </DockPanel>
                                     <Grid>
-                                        <ComboBox ItemsSource="{Binding UsbDevices}" SelectedItem="{Binding SelectedUsbDevice}" ToolTip="{Binding SelectedUsbDevice.Path}" MinHeight="34">
+                                        <ComboBox ItemsSource="{Binding UsbDevices}" SelectedItem="{Binding SelectedUsbDevice}" ToolTip="{Binding SelectedUsbDevice.Path}" MinHeight="34" AutomationProperties.Name="USB device">
                                             <ComboBox.ItemTemplate>
                                                 <DataTemplate><TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" MaxWidth="305" ToolTip="{Binding Path}"/></DataTemplate>
                                             </ComboBox.ItemTemplate>
@@ -456,7 +457,7 @@
                             </Border>
                             <DockPanel LastChildFill="True" Margin="0,0,0,12">
                                 <Button Style="{StaticResource SettingsPrimaryButton}" Tag="Link" Content="{Binding ConnectionSaveText}" DockPanel.Dock="Right" Command="{Binding SaveDeviceBindingCommand}" Padding="12,6" Margin="10,0,0,0"/>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="Only this unit is used." Style="{StaticResource DimText}" VerticalAlignment="Center"/><controls:HelpTip Title="{Binding ConnectionSaveText}" Text="Saves the device and name above. WolfEQ never talks to another unit. If you move it to a different USB port and WolfEQ doesn't find it, pick it again here."/></StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="Only this unit is used." Style="{StaticResource DimText}" VerticalAlignment="Center"/><controls:HelpTip Title="{Binding ConnectionSaveText}" Text="Saves the device and name above. WolfEQ never talks to another unit. If you move it to a different USB port, pick it again here."/></StackPanel>
                             </DockPanel>
 
                             <DockPanel LastChildFill="True" Margin="0,0,0,12">
@@ -471,7 +472,7 @@
                                         <Border DockPanel.Dock="Right" CornerRadius="10" Padding="9,3" VerticalAlignment="Top" Margin="8,0,0,0">
                                             <Border.Style>
                                                 <Style TargetType="Border">
-                                                    <Setter Property="Background" Value="#1AFFFFFF"/>
+                                                    <Setter Property="Background" Value="{DynamicResource WolfLineBrush}"/>
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsBluetoothSaved}" Value="True">
                                                             <Setter Property="Background" Value="{DynamicResource WolfAccentHoverBrush}"/>
@@ -510,7 +511,7 @@
                                     <!-- Searching -->
                                     <DockPanel Visibility="{Binding IsBluetoothSearching, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,2,0,2">
                                         <ProgressBar IsIndeterminate="True" Width="70" Height="4" DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,10,0"
-                                                     Foreground="{DynamicResource WolfGreenBrush}" Background="#1AFFFFFF" BorderThickness="0"/>
+                                                     Foreground="{DynamicResource WolfGreenBrush}" Background="{DynamicResource WolfLineBrush}" BorderThickness="0"/>
                                         <TextBlock Text="Looking for nearby K13s..." Style="{StaticResource DimText}" VerticalAlignment="Center"/>
                                     </DockPanel>
 
@@ -546,11 +547,11 @@
  <Border Height="1" Background="{DynamicResource WolfLineSoftBrush}" Margin="0,14,0,12"/>
  <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
      <TextBlock Text="USER slot name" Style="{StaticResource TinyLabel}" VerticalAlignment="Center"/>
-     <controls:HelpTip Title="USER slot name" Text="Renames the USER slot that's playing now, up to 8 characters. WolfEQ shows this name; the K13's own screen keeps its built-in label."/>
+     <controls:HelpTip Title="USER slot name" Text="Renames the USER slot that's playing now, up to 8 characters. WolfEQ shows this name; the device's own screen keeps its built-in label."/>
  </StackPanel>
  <DockPanel>
  <Button Style="{StaticResource SettingsActionButton}" Tag="Keyboard" Content="Rename" Command="{Binding RenameUserSlotCommand}" DockPanel.Dock="Right" Margin="8,0,0,0"/>
- <TextBox Text="{Binding DeviceProfileName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="8" ToolTip="Up to 8 characters"/>
+ <TextBox Text="{Binding DeviceProfileName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="8" ToolTip="Up to 8 characters" AutomationProperties.Name="USER slot name"/>
  </DockPanel>
  </StackPanel>
  </StackPanel>
@@ -635,6 +636,18 @@
                                             <TextBlock Text="EQ applies only to ticked outputs." Style="{StaticResource DimText}" Margin="0,2,0,0"/>
                                         </StackPanel>
                                     </DockPanel>
+                                    <!-- Preset per output: opens when Windows switches to that output. -->
+                                    <DockPanel LastChildFill="True" Margin="0,2,0,10">
+                                        <ToggleButton x:Name="OutputPresetSwitch" DockPanel.Dock="Right" Style="{StaticResource BandPowerToggle}" Focusable="True" FocusVisualStyle="{StaticResource ControlFocusVisual}" IsChecked="{Binding OutputPresetSwitchingEnabled, Mode=TwoWay}"
+                                                      AutomationProperties.Name="Switch presets with the Windows output" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                        <StackPanel>
+                                            <TextBlock Text="Switch presets with the Windows output" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource WolfTextBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="Give each output its own preset. WolfEQ opens it when Windows switches to that output." Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                            <TextBlock x:Name="OutputPresetMessageText" Text="{Binding OutputPresetMessage}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0">
+                                                <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource WolfTextBrush}"/><Style.Triggers><DataTrigger Binding="{Binding OutputPresetMessage}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </DockPanel>
                                     <ItemsControl x:Name="SystemEqEndpointList" ItemsSource="{Binding SystemEqEndpoints}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
@@ -661,6 +674,16 @@
                                                                     <DataTrigger Binding="{Binding StatusText}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                                                                 </Style.Triggers></Style></TextBlock.Style>
                                                             </TextBlock>
+                                                            <StackPanel Margin="0,8,0,0" Visibility="{Binding DataContext.OutputPresetSwitchingEnabled, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
+                                                                <DockPanel LastChildFill="True">
+                                                                    <TextBlock Text="Preset" Style="{StaticResource DimText}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                                                    <ComboBox ItemsSource="{Binding PresetChoices}" SelectedItem="{Binding SelectedPresetChoice, Mode=TwoWay}" DisplayMemberPath="Label"
+                                                                              AutomationProperties.Name="{Binding Name, StringFormat=Preset for {0}}" ToolTip="{Binding SelectedPresetChoice.Label}"/>
+                                                                </DockPanel>
+                                                                <TextBlock Text="{Binding PresetNote}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0">
+                                                                    <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource WolfWarningBrush}"/><Style.Triggers><DataTrigger Binding="{Binding PresetNote}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                                                                </TextBlock>
+                                                            </StackPanel>
                                                         </StackPanel>
                                                     </Grid>
                                                 </Border>
@@ -716,7 +739,7 @@
                                     <TextBlock Text="{Binding DeviceVolume}" DockPanel.Dock="Right" HorizontalAlignment="Right" Foreground="{DynamicResource WolfTextBrush}"/>
                                     <TextBlock Text="Volume" Foreground="{DynamicResource WolfMutedBrush}"/>
                                 </DockPanel>
-                                <controls:StyledSlider Minimum="0" Maximum="99" Value="{Binding DeviceVolume, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Step="1" AccentColor="{DynamicResource WolfGreen}" ShowLabel="False" Margin="0,0,0,6"/>
+                                <controls:StyledSlider Minimum="0" Maximum="99" Value="{Binding DeviceVolume, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Step="1" AccentColor="{DynamicResource WolfGreen}" ShowLabel="False" Margin="0,0,0,6" AutomationProperties.Name="Volume"/>
                             </StackPanel>
                             <!-- Last read/write result: a quiet status line. Long technical errors are capped at three lines; hover shows all of it. -->
                             <Border Margin="0,10,0,0" Padding="10,7" CornerRadius="{StaticResource RadiusControl}" Background="{DynamicResource WolfShellBrush}"
@@ -911,7 +934,8 @@
                                                         <StackPanel Background="Transparent">
                                                             <Grid Width="34" Height="34">
                                                                 <Ellipse x:Name="Ring" Stroke="Transparent" StrokeThickness="2"/>
-                                                                <Ellipse x:Name="Dot" Width="24" Height="24" Fill="{Binding Brush}"/>
+                                                                <!-- The faint edge keeps White visible on the light theme. -->
+                                                                <Ellipse x:Name="Dot" Width="24" Height="24" Fill="{Binding Brush}" Stroke="#40000000" StrokeThickness="1"/>
                                                             </Grid>
                                                             <TextBlock x:Name="Label" Text="{Binding Name}" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource WolfDimBrush}" Margin="0,2,0,0"/>
                                                         </StackPanel>
@@ -951,8 +975,8 @@
                                                     <ControlTemplate TargetType="Button">
                                                         <Border x:Name="Chip" Style="{StaticResource LightChoiceBorder}" Padding="10,6,12,6">
                                                             <StackPanel Orientation="Horizontal">
-                                                                <Ellipse Width="10" Height="10" Fill="{Binding TopBrush}" VerticalAlignment="Center"/>
-                                                                <Ellipse Width="10" Height="10" Fill="{Binding KnobBrush}" VerticalAlignment="Center" Margin="3,0,8,0"/>
+                                                                <Ellipse Width="10" Height="10" Fill="{Binding TopBrush}" Stroke="#40000000" StrokeThickness="1" VerticalAlignment="Center"/>
+                                                                <Ellipse Width="10" Height="10" Fill="{Binding KnobBrush}" Stroke="#40000000" StrokeThickness="1" VerticalAlignment="Center" Margin="3,0,8,0"/>
                                                                 <TextBlock Text="{Binding Name}" Foreground="{DynamicResource WolfMutedBrush}" VerticalAlignment="Center"/>
                                                             </StackPanel>
                                                         </Border>
@@ -1089,6 +1113,7 @@
                          Software EQ mode has its own bypass and preset commands. -->
                     <Expander x:Name="ShortcutsSection" Header="Shortcuts" Visibility="{Binding ShowShortcutSettings, Converter={StaticResource BooleanToVisibilityConverter}}" Tag="Keyboard" views:SettingsPopover.SectionColor="{StaticResource SectionShortcutsBrush}" views:SettingsPopover.SectionSummary="{Binding IntegrationsSectionSummary}" HeaderTemplate="{StaticResource SettingsSectionHeader}" Margin="0,0,0,8">
                         <StackPanel Margin="0,10,0,0">
+                        <views:GlobalShortcutsPanel x:Name="GlobalShortcuts" DataContext="{Binding Hotkeys}" Margin="0,0,0,14"/>
                         <StackPanel x:Name="HardwareStreamDeckPanel" Visibility="{Binding IsHardwareDeviceSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Stream Deck keys" Style="{StaticResource CardTitle}"/>
@@ -1114,9 +1139,9 @@
                                                             </Border>
                                                             <Border Height="3" CornerRadius="2" Background="{Binding Glow}" VerticalAlignment="Top" Margin="16,9,16,0"/>
                                                             <StackPanel VerticalAlignment="Center" Margin="4,8,4,0">
-                                                                <TextBlock Text="{Binding Label}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource WolfTextBrush}"/>
+                                                                <TextBlock Text="{Binding Label}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#F0F5F7"/>
                                                                 <!-- Local EQ name; hidden when it only repeats the slot ("From USER 1" under "USER 1"). -->
-                                                                <TextBlock Text="{Binding Subtitle}" FontSize="11" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="62" Foreground="{DynamicResource WolfMutedBrush}" Margin="0,2,0,0">
+                                                                <TextBlock Text="{Binding Subtitle}" FontSize="11" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="62" Foreground="#A7BDC9" Margin="0,2,0,0">
                                                                     <TextBlock.Style>
                                                                         <Style TargetType="TextBlock">
                                                                             <Style.Triggers>
@@ -1183,7 +1208,7 @@
                                 <Border Width="420" Padding="18" Background="{DynamicResource WolfPanelBrush}" BorderBrush="{DynamicResource WolfLineSoftBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusOverlay}" PreviewKeyDown="StreamDeckSetup_KeyDown">
                                     <ScrollViewer MaxHeight="540" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                         <StackPanel>
-                                            <DockPanel Margin="0,0,0,12"><Button DockPanel.Dock="Right" Content="&#x00D7;" Style="{StaticResource QuietButton}" Click="CloseStreamDeckSetup_Click" AutomationProperties.Name="Close Stream Deck setup"/><TextBlock Text="One-button EQ switching" Style="{StaticResource PanelTitle}" VerticalAlignment="Center"/></DockPanel>
+                                            <DockPanel Margin="0,0,0,12"><Button DockPanel.Dock="Right" Style="{StaticResource OverlayCloseButton}" Click="CloseStreamDeckSetup_Click" AutomationProperties.Name="Close Stream Deck setup" ToolTip="Close"><Path Width="11" Height="11" Data="M 1,1 L 10,10 M 10,1 L 1,10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Button><TextBlock Text="One-button EQ switching" Style="{StaticResource PanelTitle}" VerticalAlignment="Center"/></DockPanel>
                                             <TextBlock Text="1. Install Windows ScriptDeck" FontWeight="SemiBold"/>
                                             <TextBlock Text="Get the Windows ScriptDeck plugin by Start-Automating from Elgato Marketplace." TextWrapping="Wrap" Style="{StaticResource DimText}" Margin="0,5,0,8"/>
                                             <Button Content="Open plugin in Marketplace" Command="{Binding OpenWindowsScriptDeckCommand}" Style="{StaticResource AccentButton}" HorizontalAlignment="Left"/>
@@ -1193,7 +1218,7 @@
                                             <TextBlock Text="3. Paste into On Press" FontWeight="SemiBold" Margin="0,8,0,6"/>
                                             <TextBlock Text="Add the plugin's script action to a Stream Deck key. Copy the script below into its On Press field, then name your key. Repeat with a different slot for each EQ." TextWrapping="Wrap" Style="{StaticResource DimText}"/>
                                             <TextBox Text="{Binding StreamDeckPowerShell, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="150" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="11" Margin="0,10,0,8" AutomationProperties.Name="PowerShell script for Windows ScriptDeck"/>
-                                            <Button Content="Copy PowerShell script" Command="{Binding CopyStreamDeckPowerShellCommand}" Style="{StaticResource SavePresetButton}"/>
+                                            <Button Content="Copy PowerShell script" Command="{Binding CopyStreamDeckPowerShellCommand}" Style="{StaticResource SavePresetButton}" ContentTemplate="{StaticResource ButtonTextTemplate}"/>
                                             <TextBlock Text="{Binding StreamDeckCopyStatus}" TextWrapping="Wrap" Foreground="{DynamicResource WolfGreenBrush}" Margin="0,6,0,0"/>
                                             <TextBlock Text="Uses your WolfEQ location and saved USB device automatically. Recopy the script if either changes." TextWrapping="Wrap" Style="{StaticResource DimText}" Margin="0,10,0,0"/>
                                             <TextBlock Text="Switches an EQ already stored on the device. Save or discard editor changes first. For matching LED colors, enable automatic slot lighting and save a Bluetooth connection." TextWrapping="Wrap" Style="{StaticResource DimText}" Margin="0,8,0,0"/>
@@ -1220,7 +1245,7 @@
                                                     <DataTemplate>
                                                         <Border Style="{StaticResource SourceTileBorder}">
                                                             <StackPanel>
-                                                                <TextBlock Text="Stream Deck and shortcuts" Style="{StaticResource CardTitle}"/>
+                                                                <TextBlock Text="Stream Deck and scripts" Style="{StaticResource CardTitle}"/>
                                                                 <TextBlock Text="Bypass Software EQ or apply a library preset from a Stream Deck key, shortcut or script. WolfEQ can be open or closed." Style="{StaticResource Caption}" Margin="0,6,0,10"/>
                                                                 <TextBlock Text="Bypass (on, off or toggle)" FontWeight="SemiBold"/>
                                                                 <TextBox Text="{Binding StreamDeckExecutable, Mode=OneWay, StringFormat='&quot;{0}&quot; --system-eq-bypass toggle', FallbackValue='WolfEQ.exe --system-eq-bypass toggle'}"
