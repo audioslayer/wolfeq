@@ -89,8 +89,9 @@ public sealed partial class FiioK13DeviceService
             $"USB HID GET probe started. Commands 0x{startCommand:X2}-0x{endCommand:X2}; no SET/save packets will be sent."
         };
 
+        var profile = SelectedProfile;
         var detection = await DetectUsbAsync(cancellationToken).ConfigureAwait(false);
-        var candidate = SelectReadbackCandidate(detection.Candidates);
+        var candidate = SelectCandidateFor(profile, detection);
 
         if (candidate is null)
         {
@@ -189,7 +190,7 @@ public sealed partial class FiioK13DeviceService
         };
 
         var detection = await DetectUsbAsync(cancellationToken).ConfigureAwait(false);
-        var candidate = SelectReadbackCandidate(detection.Candidates);
+        var candidate = SelectCandidateFor(profile, detection);
 
         if (candidate is null)
         {
@@ -492,7 +493,7 @@ public sealed partial class FiioK13DeviceService
         };
 
         var detection = await DetectUsbAsync(cancellationToken).ConfigureAwait(false);
-        var candidate = SelectReadbackCandidate(detection.Candidates);
+        var candidate = SelectCandidateFor(profile, detection);
         if (candidate is null)
         {
             throw new InvalidOperationException(
@@ -612,7 +613,7 @@ public sealed partial class FiioK13DeviceService
         };
 
         var detection = await DetectUsbAsync(cancellationToken).ConfigureAwait(false);
-        var candidate = SelectReadbackCandidate(detection.Candidates);
+        var candidate = SelectCandidateFor(profile, detection);
 
         if (candidate is null)
         {
@@ -692,8 +693,9 @@ public sealed partial class FiioK13DeviceService
             $"EQ switch mode: one guarded SET packet to command 0x1A, enabled={enabled}. No save command will be sent."
         };
 
+        var profile = SelectedProfile;
         var detection = await DetectUsbAsync(cancellationToken).ConfigureAwait(false);
-        var candidate = SelectReadbackCandidate(detection.Candidates);
+        var candidate = SelectCandidateFor(profile, detection);
 
         if (candidate is null)
         {
@@ -780,7 +782,7 @@ public sealed partial class FiioK13DeviceService
         };
 
         var detection = await DetectUsbAsync(cancellationToken).ConfigureAwait(false);
-        var candidate = SelectReadbackCandidate(detection.Candidates);
+        var candidate = SelectCandidateFor(profile, detection);
 
         if (candidate is null)
         {
@@ -868,7 +870,7 @@ public sealed partial class FiioK13DeviceService
         };
 
         var detection = await DetectUsbAsync(cancellationToken).ConfigureAwait(false);
-        var candidate = SelectReadbackCandidate(detection.Candidates);
+        var candidate = SelectCandidateFor(profile, detection);
 
         if (candidate is null)
         {
@@ -966,7 +968,7 @@ public sealed partial class FiioK13DeviceService
         };
 
         var detection = await DetectUsbAsync(cancellationToken).ConfigureAwait(false);
-        var candidate = SelectReadbackCandidate(detection.Candidates);
+        var candidate = SelectCandidateFor(profile, detection);
 
         if (candidate is null)
         {
@@ -1377,8 +1379,26 @@ public sealed partial class FiioK13DeviceService
         return (null, null);
     }
 
-    private HidDeviceCandidate? SelectReadbackCandidate(IReadOnlyList<HidDeviceCandidate> candidates)
-        => SelectReadbackCandidate(RestrictToSelectedDevice(candidates), SelectedProfile);
+    /// <summary>
+    /// Detection switches <see cref="SelectedProfile"/> to whatever is plugged in. An operation encodes for the model it
+    /// started with, so it must stop when that model is not the one found: the values would be wrong for the other device.
+    /// </summary>
+    internal HidDeviceCandidate? SelectCandidateFor(FiioDeviceProfile profile, HidDetectionResult detection)
+    {
+        var candidate = SelectReadbackCandidate(RestrictToSelectedDevice(detection.Candidates), profile);
+        if (candidate is null)
+        {
+            var found = SelectedProfile;
+            SelectedProfile = profile;
+            if (found.Id != profile.Id)
+            {
+                throw new InvalidOperationException(
+                    $"{profile.DisplayName} is selected, but {found.DisplayName} is connected. Pick the connected model in Settings, then press Reconnect.");
+            }
+        }
+
+        return candidate;
+    }
 
     private static HidDeviceCandidate? SelectReadbackCandidate(
         IReadOnlyList<HidDeviceCandidate> candidates,
@@ -1413,8 +1433,9 @@ public sealed partial class FiioK13DeviceService
         List<string> transportLog,
         CancellationToken cancellationToken)
     {
+        var profile = SelectedProfile;
         var detection = await DetectUsbAsync(cancellationToken).ConfigureAwait(false);
-        var candidate = SelectReadbackCandidate(detection.Candidates);
+        var candidate = SelectCandidateFor(profile, detection);
 
         if (candidate is null)
         {

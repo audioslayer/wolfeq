@@ -86,7 +86,7 @@ public sealed partial class FiioK13DeviceService
     private async Task<HidDeviceCandidate> RequireDspCandidateAsync(FiioDeviceProfile profile, CancellationToken cancellationToken)
     {
         var detection = await DetectUsbAsync(cancellationToken).ConfigureAwait(false);
-        return SelectReadbackCandidate(detection.Candidates)
+        return SelectCandidateFor(profile, detection)
             ?? throw new InvalidOperationException($"{profile.DisplayName} was not found over USB. Connect its USB audio cable too.");
     }
 

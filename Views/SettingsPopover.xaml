@@ -456,7 +456,7 @@
                             </Border>
                             <DockPanel LastChildFill="True" Margin="0,0,0,12">
                                 <Button Style="{StaticResource SettingsPrimaryButton}" Tag="Link" Content="{Binding ConnectionSaveText}" DockPanel.Dock="Right" Command="{Binding SaveDeviceBindingCommand}" Padding="12,6" Margin="10,0,0,0"/>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="Only this unit is used." Style="{StaticResource DimText}" VerticalAlignment="Center"/><controls:HelpTip Title="Save USB device" Text="Saves the USB device and name above. WolfEQ never talks to another unit. If you move the K13 to a different USB port, pick it again here."/></StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="Only this unit is used." Style="{StaticResource DimText}" VerticalAlignment="Center"/><controls:HelpTip Title="{Binding ConnectionSaveText}" Text="Saves the device and name above. WolfEQ never talks to another unit. If you move it to a different USB port and WolfEQ doesn't find it, pick it again here."/></StackPanel>
                             </DockPanel>
 
                             <DockPanel LastChildFill="True" Margin="0,0,0,12">

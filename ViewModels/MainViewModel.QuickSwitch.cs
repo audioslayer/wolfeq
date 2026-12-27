@@ -179,7 +179,9 @@ public sealed partial class MainViewModel
 
     private async Task SwitchToQuickDeviceAsync(QuickDeviceOption option)
     {
-        if (option.IsCurrent)
+        // A moved unit also counts as current, but its new path still has to be saved.
+        if (option.IsCurrent && (option.Kind == QuickDeviceKind.SystemEq
+            || string.Equals(option.UsbPath, _binding.UsbPath, StringComparison.OrdinalIgnoreCase)))
         {
             return;
         }
