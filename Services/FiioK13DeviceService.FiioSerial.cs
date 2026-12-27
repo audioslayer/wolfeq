@@ -1,12 +1,15 @@
 using System.IO;
 using System.IO.Ports;
+using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
+using WolfEQ.Models;
 
 namespace WolfEQ.Services;
 
 public sealed partial class FiioK13DeviceService
 {
     private const int FiioSerialBaudRate = 57600;
+    private const ushort FiioVendorId = 0x2972;
 
     // HID devices are driven through the handle already opened. The K15 is only identified over HID;
     // its commands go to the serial port, wrapped to look like the same HID reports.
@@ -45,6 +48,55 @@ public sealed partial class FiioK13DeviceService
                 $"Could not open {matches[0].PortName}. Close FiiO's web control or other serial apps, then try again.", log, ex);
         }
     }
+
+    // Some K15 units show their USB device but no HID interface under it, so HID enumeration never sees them.
+    // The commands go over serial anyway, so the connected USB device is enough to identify it.
+    private static void AddSerialOnlyCandidates(List<HidDeviceCandidate> candidates)
+    {
+        foreach (var profile in FiioDeviceProfiles.All.Where(p => p.UsesFiioSerial && p.ProductId is not null))
+        {
+            if (candidates.Any(c => c.VendorId == FiioVendorId && profile.HasProductId(c.ProductId)
+                && c.InterfaceNumber == profile.HidInterfaceNumber))
+            {
+                continue;
+            }
+
+            if (FindPresentUsbDevice(FiioVendorId, profile.ProductId!.Value) is { } instanceId)
+            {
+                candidates.Add(new HidDeviceCandidate(instanceId, FiioVendorId, profile.ProductId, null,
+                    (ushort?)profile.HidInterfaceNumber, "FiiO", profile.DisplayName, null, null, null, null, null, null, null));
+            }
+        }
+    }
+
+    private static string? FindPresentUsbDevice(ushort vendorId, ushort productId)
+    {
+        var prefix = $"VID_{vendorId:X4}&PID_{productId:X4}";
+        try
+        {
+            using var usb = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\USB");
+            foreach (var id in usb?.GetSubKeyNames() ?? [])
+            {
+                if (!id.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+                using var device = usb!.OpenSubKey(id);
+                foreach (var instance in device?.GetSubKeyNames() ?? [])
+                {
+                    var instanceId = $@"USB\{id}\{instance}";
+                    if (IsDevicePresent(instanceId)) return instanceId;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        {
+            // Without USB details the device stays undetected.
+        }
+
+        return null;
+    }
+
+    // A serial-only unit has no HID interface to open; NUL gives a handle that OpenTransport just closes.
+    private string HandlePath(HidDeviceCandidate candidate)
+        => SelectedProfile.UsesFiioSerial ? "NUL" : candidate.DevicePath;
 
     /// <summary>Takes one command frame out of a HID-style report (report ID, frame, zero padding).</summary>
     internal static byte[] FiioFrameFromReport(ReadOnlySpan<byte> report)

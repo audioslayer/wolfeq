@@ -105,7 +105,7 @@ public sealed partial class FiioK13DeviceService
             $"Opening {candidate.InterfaceDisplay} {candidate.UsageDisplay} with report lengths in/out {inputReportLength}/{outputReportLength}.");
 
         using var handle = CreateFile(
-            candidate.DevicePath,
+            HandlePath(candidate),
             GenericRead | GenericWrite,
             FileShareRead | FileShareWrite,
             IntPtr.Zero,
@@ -204,7 +204,7 @@ public sealed partial class FiioK13DeviceService
             $"Opening {candidate.InterfaceDisplay} {candidate.UsageDisplay} with report lengths in/out {inputReportLength}/{outputReportLength}.");
 
         using var handle = CreateFile(
-            candidate.DevicePath,
+            HandlePath(candidate),
             GenericRead | GenericWrite,
             FileShareRead | FileShareWrite,
             IntPtr.Zero,
@@ -505,7 +505,7 @@ public sealed partial class FiioK13DeviceService
             $"Opening {candidate.InterfaceDisplay} {candidate.UsageDisplay} with report lengths in/out {inputReportLength}/{outputReportLength}.");
 
         using var handle = CreateFile(
-            candidate.DevicePath,
+            HandlePath(candidate),
             GenericRead | GenericWrite,
             FileShareRead | FileShareWrite,
             IntPtr.Zero,
@@ -627,7 +627,7 @@ public sealed partial class FiioK13DeviceService
             $"Opening {candidate.InterfaceDisplay} {candidate.UsageDisplay} with report lengths in/out {inputReportLength}/{outputReportLength}.");
 
         using var handle = CreateFile(
-            candidate.DevicePath,
+            HandlePath(candidate),
             GenericRead | GenericWrite,
             FileShareRead | FileShareWrite,
             IntPtr.Zero,
@@ -708,7 +708,7 @@ public sealed partial class FiioK13DeviceService
             $"Opening {candidate.InterfaceDisplay} {candidate.UsageDisplay} with report lengths in/out {inputReportLength}/{outputReportLength}.");
 
         using var handle = CreateFile(
-            candidate.DevicePath,
+            HandlePath(candidate),
             GenericRead | GenericWrite,
             FileShareRead | FileShareWrite,
             IntPtr.Zero,
@@ -795,7 +795,7 @@ public sealed partial class FiioK13DeviceService
             $"Opening {candidate.InterfaceDisplay} {candidate.UsageDisplay} with report lengths in/out {inputReportLength}/{outputReportLength}.");
 
         using var handle = CreateFile(
-            candidate.DevicePath,
+            HandlePath(candidate),
             GenericRead | GenericWrite,
             FileShareRead | FileShareWrite,
             IntPtr.Zero,
@@ -883,7 +883,7 @@ public sealed partial class FiioK13DeviceService
             $"Opening {candidate.InterfaceDisplay} {candidate.UsageDisplay} with report lengths in/out {inputReportLength}/{outputReportLength}.");
 
         using var handle = CreateFile(
-            candidate.DevicePath,
+            HandlePath(candidate),
             GenericRead | GenericWrite,
             FileShareRead | FileShareWrite,
             IntPtr.Zero,
@@ -981,7 +981,7 @@ public sealed partial class FiioK13DeviceService
             $"Opening {candidate.InterfaceDisplay} {candidate.UsageDisplay} with report lengths in/out {inputReportLength}/{outputReportLength}.");
 
         using var handle = CreateFile(
-            candidate.DevicePath,
+            HandlePath(candidate),
             GenericRead | GenericWrite,
             FileShareRead | FileShareWrite,
             IntPtr.Zero,
@@ -1162,6 +1162,7 @@ public sealed partial class FiioK13DeviceService
             SetupDiDestroyDeviceInfoList(deviceInfoSet);
         }
 
+        AddSerialOnlyCandidates(candidates);
         var (matchedProfile, matchedCandidate) = MatchProfile(candidates);
         if (matchedProfile is not null)
         {
@@ -1427,7 +1428,7 @@ public sealed partial class FiioK13DeviceService
             $"Opening {candidate.InterfaceDisplay} {candidate.UsageDisplay} with report lengths in/out {inputReportLength}/{outputReportLength}.");
 
         var handle = CreateFile(
-            candidate.DevicePath,
+            HandlePath(candidate),
             GenericRead | GenericWrite,
             FileShareRead | FileShareWrite,
             IntPtr.Zero,
