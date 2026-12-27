@@ -65,7 +65,7 @@ public sealed class FiioDeviceProfileTests
     }
 
     // Supported but not yet confirmed on real hardware. Remove an id from this list once it is verified.
-    private static readonly string[] ExperimentalProfileIds = ["fiio-k17-r2r", "fiio-btr25", "crinear-protocol-micro", "moondrop-echo-a", "jcally-jm12", "kiwi-ears-ad1"];
+    private static readonly string[] ExperimentalProfileIds = ["fiio-k17-r2r", "fiio-k15", "fiio-btr25", "crinear-protocol-micro", "moondrop-echo-a", "jcally-jm12", "kiwi-ears-ad1"];
 
     [Fact]
     public void EveryListedDevice_IsLabelledWorking_ExceptExplicitExperimentalOnes()

@@ -1,0 +1,154 @@
+using System.IO;
+using System.IO.Ports;
+using Microsoft.Win32.SafeHandles;
+
+namespace WolfEQ.Services;
+
+public sealed partial class FiioK13DeviceService
+{
+    private const int FiioSerialBaudRate = 57600;
+
+    // HID devices are driven through the handle already opened. The K15 is only identified over HID;
+    // its commands go to the serial port, wrapped to look like the same HID reports.
+    private Stream OpenTransport(SafeFileHandle handle, int bufferSize)
+    {
+        var profile = SelectedProfile;
+        if (!profile.UsesFiioSerial)
+        {
+            return new FileStream(handle, FileAccess.ReadWrite, bufferSize, isAsync: true);
+        }
+
+        handle.Dispose();
+        var ports = FindUsbSerialPorts();
+        var matches = ports.Where(port => port.LooksLikeFiioDsp).ToArray();
+        var log = ports.Select(port => $"Serial port {port.PortName}: {port.VidPid} {port.FriendlyName}").ToList();
+        if (matches.Length == 0)
+        {
+            throw new K13DspVerificationException(
+                $"{profile.DisplayName} takes its EQ through its USB serial port. Connect the USB cable for that port to this PC, then try again.", log);
+        }
+
+        if (matches.Length > 1)
+        {
+            // Never guess: the same USB serial chip is used in other gadgets.
+            throw new K13DspVerificationException(
+                $"More than one matching serial port was found ({string.Join(", ", matches.Select(port => port.PortName))}). Unplug other USB serial devices, then try again.", log);
+        }
+
+        try
+        {
+            return new FiioSerialReportStream(matches[0].PortName, profile.ReportId);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            throw new K13DspVerificationException(
+                $"Could not open {matches[0].PortName}. Close FiiO's web control or other serial apps, then try again.", log, ex);
+        }
+    }
+
+    /// <summary>Takes one command frame out of a HID-style report (report ID, frame, zero padding).</summary>
+    internal static byte[] FiioFrameFromReport(ReadOnlySpan<byte> report)
+        => report.Slice(1, 8 + report[6]).ToArray();
+
+    /// <summary>Takes the first complete reply frame (BB 0B or AA 0A ... EE) out of the received bytes.</summary>
+    internal static byte[]? TakeFiioFrame(List<byte> received)
+    {
+        while (received.Count >= 2)
+        {
+            if (!(received[0] == 0xBB && received[1] == 0x0B) && !(received[0] == 0xAA && received[1] == 0x0A))
+            {
+                received.RemoveAt(0);
+                continue;
+            }
+
+            if (received.Count < 6 || received.Count < 8 + received[5]) return null;
+            var length = 8 + received[5];
+            if (received[length - 1] != 0xEE)
+            {
+                received.RemoveAt(0);
+                continue;
+            }
+
+            var frame = received.GetRange(0, length).ToArray();
+            received.RemoveRange(0, length);
+            return frame;
+        }
+
+        return null;
+    }
+
+    private sealed class FiioSerialReportStream : Stream
+    {
+        private readonly SerialPort _port;
+        private readonly byte _reportId;
+        private readonly List<byte> _received = [];
+
+        public FiioSerialReportStream(string portName, byte reportId)
+        {
+            _reportId = reportId;
+            // DTR and RTS stay off so opening the port cannot reset another device.
+            _port = new SerialPort(portName, FiioSerialBaudRate, Parity.None, 8, StopBits.One)
+            {
+                DtrEnable = false, RtsEnable = false, WriteTimeout = 2000
+            };
+            _port.Open();
+            _port.DiscardInBuffer();
+        }
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var frame = FiioFrameFromReport(buffer.Span);
+            _port.Write(frame, 0, frame.Length);
+            return ValueTask.CompletedTask;
+        }
+
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            => WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (TakeFiioFrame(_received) is { } frame)
+                {
+                    var count = Math.Min(frame.Length, buffer.Length - 1);
+                    buffer.Span[0] = _reportId;
+                    frame.AsSpan(0, count).CopyTo(buffer.Span[1..]);
+                    return count + 1;
+                }
+
+                var available = _port.BytesToRead;
+                if (available > 0)
+                {
+                    var chunk = new byte[available];
+                    var read = _port.Read(chunk, 0, available);
+                    _received.AddRange(chunk.AsSpan(0, read));
+                }
+                else
+                {
+                    await Task.Delay(10, cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+
+        public override Task FlushAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public override void Flush() { }
+        public override bool CanRead => true;
+        public override bool CanWrite => true;
+        public override bool CanSeek => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _port.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+}

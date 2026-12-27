@@ -63,7 +63,9 @@ public sealed record FiioDeviceProfile(
     // Wait after switching slot, before the first band is written.
     int SelectSettleMs = 0,
     // Other USB product IDs the same device shows up as (KA15 in UAC 1.0 mode is 0x0103).
-    IReadOnlyList<ushort>? AlternateProductIds = null)
+    IReadOnlyList<ushort>? AlternateProductIds = null,
+    // K15: the normal FiiO commands, sent over its USB serial port instead of HID reports.
+    bool UsesFiioSerial = false)
 {
     public bool HasProductId(ushort? productId)
         => productId is ushort id && (ProductId == id || AlternateProductIds?.Contains(id) == true);
@@ -791,12 +793,48 @@ public static class FiioDeviceProfiles
         KtMicro = new(0x3302, 0x20E3, "AD1")
     };
 
+    // K15: FiiO's web control sends the ordinary FiiO commands over the USB serial port (57600 baud), not HID.
+    // Preset numbers and limits are taken from that app. Not yet tested on a real unit, so it is save-only.
+    public static readonly FiioDeviceProfile K15 = Btr17 with
+    {
+        Id = "fiio-k15",
+        DisplayName = "FiiO K15",
+        ProductId = 0x0106,
+        HidInterfaceNumber = 3,
+        MinQ = 0.25,
+        MaxQ = 8.0,
+        SupportedFilterTypes = AllFilters,
+        Slots =
+        [
+            new(0xF0, "BYPASS", false),
+            new(0xFF, "Close EQ", false),
+            new(0x00, "Jazz", false),
+            new(0x01, "Pop", false),
+            new(0x02, "Rock", false),
+            new(0x03, "Dance", false),
+            new(0x04, "R&B", false),
+            new(0x05, "Classic", false),
+            new(0x06, "HipHop", false),
+            new(0x08, "Retro", false),
+            new(0x09, "sDamp-1", false),
+            new(0x0A, "sDamp-2", false),
+            .. Enumerable.Range(0, 10).Select(i => new FiioDeviceSlot((byte)(0xA0 + i), $"USER {i + 1}", true))
+        ],
+        SupportsEqReadback = true,
+        SupportsEqSwitchRead = false,
+        ProductNameAliases = ["FIIO K15", "K15"],
+        IsVerified = false,
+        UsesFiioSerial = true,
+        ImageId = "fiio-generic"
+    };
+
     public static IReadOnlyList<FiioDeviceProfile> All { get; } =
     [
         K13R2R,
         K17R2R,
         K17,
         K19,
+        K15,
         Br15R2R,
         Qx13,
         Btr17,

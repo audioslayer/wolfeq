@@ -47,7 +47,7 @@ public sealed partial class FiioK13DeviceService
                 return profile is not null && SelectReadbackCandidate(new[] { c }, profile) is not null;
             })
             // A serial device is only identified over HID, so its several HID collections are one device.
-            .DistinctBy(c => FiioDeviceProfiles.Match(c.ProductId, c.Product, c.InterfaceNumber) is { UsesDspSerial: true } serial
+            .DistinctBy(c => FiioDeviceProfiles.Match(c.ProductId, c.Product, c.InterfaceNumber) is { } serial && (serial.UsesDspSerial || serial.UsesFiioSerial)
                 ? serial.Id
                 : c.DevicePath, StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -118,11 +118,7 @@ public sealed partial class FiioK13DeviceService
             throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to open K13 HID probe handle.");
         }
 
-        await using var stream = new FileStream(
-            handle,
-            FileAccess.ReadWrite,
-            Math.Max(inputReportLength, outputReportLength),
-            isAsync: true);
+        await using var stream = OpenTransport(handle, Math.Max(inputReportLength, outputReportLength));
 
         var responses = new List<K13UsbProbeResponse>();
 
@@ -221,11 +217,7 @@ public sealed partial class FiioK13DeviceService
             throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to open K13 HID readback handle.");
         }
 
-        await using var stream = new FileStream(
-            handle,
-            FileAccess.ReadWrite,
-            Math.Max(inputReportLength, outputReportLength),
-            isAsync: true);
+        await using var stream = OpenTransport(handle, Math.Max(inputReportLength, outputReportLength));
 
         var countResponse = await SendGetAsync(
             stream,
@@ -526,11 +518,7 @@ public sealed partial class FiioK13DeviceService
             throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to open FiiO HID device-save handle.");
         }
 
-        await using var stream = new FileStream(
-            handle,
-            FileAccess.ReadWrite,
-            Math.Max(inputReportLength, outputReportLength),
-            isAsync: true);
+        await using var stream = OpenTransport(handle, Math.Max(inputReportLength, outputReportLength));
 
         await SendSetOnlyAsync(
             stream,
@@ -652,11 +640,7 @@ public sealed partial class FiioK13DeviceService
             throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to open K13 HID preset-select handle.");
         }
 
-        await using var stream = new FileStream(
-            handle,
-            FileAccess.ReadWrite,
-            Math.Max(inputReportLength, outputReportLength),
-            isAsync: true);
+        await using var stream = OpenTransport(handle, Math.Max(inputReportLength, outputReportLength));
 
         var beforePresetId = await ReadPresetIdAsync(
             stream,
@@ -737,11 +721,7 @@ public sealed partial class FiioK13DeviceService
             throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to open K13 HID EQ-switch handle.");
         }
 
-        await using var stream = new FileStream(
-            handle,
-            FileAccess.ReadWrite,
-            Math.Max(inputReportLength, outputReportLength),
-            isAsync: true);
+        await using var stream = OpenTransport(handle, Math.Max(inputReportLength, outputReportLength));
 
         var before = await ReadEqEnabledAsync(
             stream,
@@ -828,11 +808,7 @@ public sealed partial class FiioK13DeviceService
             throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to open K13 HID global-gain handle.");
         }
 
-        await using var stream = new FileStream(
-            handle,
-            FileAccess.ReadWrite,
-            Math.Max(inputReportLength, outputReportLength),
-            isAsync: true);
+        await using var stream = OpenTransport(handle, Math.Max(inputReportLength, outputReportLength));
 
         var before = await ReadGlobalGainDbAsync(
             stream,
@@ -920,11 +896,7 @@ public sealed partial class FiioK13DeviceService
             throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to open K13 HID band-write handle.");
         }
 
-        await using var stream = new FileStream(
-            handle,
-            FileAccess.ReadWrite,
-            Math.Max(inputReportLength, outputReportLength),
-            isAsync: true);
+        await using var stream = OpenTransport(handle, Math.Max(inputReportLength, outputReportLength));
 
         var before = await ReadBandAsync(
             stream,
@@ -1022,11 +994,7 @@ public sealed partial class FiioK13DeviceService
             throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to open K13 HID rename handle.");
         }
 
-        await using var stream = new FileStream(
-            handle,
-            FileAccess.ReadWrite,
-            Math.Max(inputReportLength, outputReportLength),
-            isAsync: true);
+        await using var stream = OpenTransport(handle, Math.Max(inputReportLength, outputReportLength));
 
         var data = new byte[1 + sanitizedName.Length];
         data[0] = presetId;
@@ -1425,7 +1393,7 @@ public sealed partial class FiioK13DeviceService
                     && candidate is { InputReportLength: KtMicroCodec.ReportSize, OutputReportLength: KtMicroCodec.ReportSize })) &&
                 (profile.WalkPlay is null || candidate is { VendorId: 0x3302, InputReportLength: WalkPlayCodec.ReportSize, OutputReportLength: WalkPlayCodec.ReportSize }) &&
                 // Serial devices are only identified over HID, never driven by it.
-                (profile.UsesDspSerial || (candidate.InputReportLength > 0 && candidate.OutputReportLength > 0)))
+                (profile.UsesDspSerial || profile.UsesFiioSerial || (candidate.InputReportLength > 0 && candidate.OutputReportLength > 0)))
             .OrderByDescending(candidate => profile.HasProductId(candidate.ProductId))
             .ThenByDescending(candidate => FiioDeviceProfiles.ProductNameMatches(profile, candidate.Product))
             .ThenByDescending(candidate => profile.HidInterfaceNumber is not null && candidate.InterfaceNumber == profile.HidInterfaceNumber)
@@ -1439,7 +1407,7 @@ public sealed partial class FiioK13DeviceService
     private static bool IsVendorDefinedUsage(HidDeviceCandidate candidate)
         => candidate.UsagePage is >= 0xFF00;
 
-    private async Task<(FileStream Stream, int InputReportLength, int OutputReportLength, HidDeviceCandidate Candidate)> OpenSelectedHidAsync(
+    private async Task<(Stream Stream, int InputReportLength, int OutputReportLength, HidDeviceCandidate Candidate)> OpenSelectedHidAsync(
         string label,
         List<string> transportLog,
         CancellationToken cancellationToken)
@@ -1473,17 +1441,13 @@ public sealed partial class FiioK13DeviceService
             throw new Win32Exception(Marshal.GetLastWin32Error(), $"Unable to open FiiO HID {label} handle.");
         }
 
-        var stream = new FileStream(
-            handle,
-            FileAccess.ReadWrite,
-            Math.Max(inputReportLength, outputReportLength),
-            isAsync: true);
+        var stream = OpenTransport(handle, Math.Max(inputReportLength, outputReportLength));
 
         return (stream, inputReportLength, outputReportLength, candidate);
     }
 
     private async Task<byte?> TryReadUsbSettingByteAsync(
-        FileStream stream,
+        Stream stream,
         int inputReportLength,
         int outputReportLength,
         UsbDeviceSettingCommand command,
@@ -1513,7 +1477,7 @@ public sealed partial class FiioK13DeviceService
     }
 
     private async Task TryWriteUsbSettingAsync(
-        FileStream stream,
+        Stream stream,
         int inputReportLength,
         int outputReportLength,
         UsbDeviceSettingCommand command,
@@ -1540,7 +1504,7 @@ public sealed partial class FiioK13DeviceService
     }
 
     private async Task<sbyte?> TryReadUsbBalanceAsync(
-        FileStream stream,
+        Stream stream,
         int inputReportLength,
         int outputReportLength,
         List<string> transportLog,
@@ -1575,7 +1539,7 @@ public sealed partial class FiioK13DeviceService
     }
 
     private async Task TryWriteUsbBalanceAsync(
-        FileStream stream,
+        Stream stream,
         int inputReportLength,
         int outputReportLength,
         sbyte channelBalance,
@@ -1595,7 +1559,7 @@ public sealed partial class FiioK13DeviceService
     }
 
     private async Task<string?> TryReadPresetNameAsync(
-        FileStream stream,
+        Stream stream,
         int inputReportLength,
         int outputReportLength,
         byte presetId,
@@ -1635,7 +1599,7 @@ public sealed partial class FiioK13DeviceService
     }
 
     private async Task<byte> ReadPresetIdAsync(
-        FileStream stream,
+        Stream stream,
         int inputReportLength,
         int outputReportLength,
         List<string> transportLog,
@@ -1654,7 +1618,7 @@ public sealed partial class FiioK13DeviceService
     }
 
     private async Task<byte> WaitForPresetIdAsync(
-        FileStream stream,
+        Stream stream,
         int inputReportLength,
         int outputReportLength,
         byte expectedPresetId,
@@ -1690,7 +1654,7 @@ public sealed partial class FiioK13DeviceService
     }
 
     private async Task<bool> ReadEqEnabledAsync(
-        FileStream stream,
+        Stream stream,
         int inputReportLength,
         int outputReportLength,
         List<string> transportLog,
@@ -1709,7 +1673,7 @@ public sealed partial class FiioK13DeviceService
     }
 
     private async Task<double> ReadGlobalGainDbAsync(
-        FileStream stream,
+        Stream stream,
         int inputReportLength,
         int outputReportLength,
         List<string> transportLog,
@@ -1730,7 +1694,7 @@ public sealed partial class FiioK13DeviceService
     }
 
     private async Task<K13EqBandReadback> ReadBandAsync(
-        FileStream stream,
+        Stream stream,
         int inputReportLength,
         int outputReportLength,
         int bandNumber,
@@ -1755,7 +1719,7 @@ public sealed partial class FiioK13DeviceService
     }
 
     private async Task<byte[]> SendGetAsync(
-        FileStream stream,
+        Stream stream,
         int inputReportLength,
         int outputReportLength,
         byte command,
@@ -1811,7 +1775,7 @@ public sealed partial class FiioK13DeviceService
     }
 
     private async Task<byte[]?> TrySendGetProbeAsync(
-        FileStream stream,
+        Stream stream,
         int inputReportLength,
         int outputReportLength,
         byte command,
@@ -1854,7 +1818,7 @@ public sealed partial class FiioK13DeviceService
     }
 
     private async Task SendSetOnlyAsync(
-        FileStream stream,
+        Stream stream,
         int inputReportLength,
         int outputReportLength,
         byte command,
@@ -1882,7 +1846,7 @@ public sealed partial class FiioK13DeviceService
     }
 
     private static async Task DrainStaleReportsAsync(
-        FileStream stream,
+        Stream stream,
         int inputReportLength,
         List<string> transportLog,
         CancellationToken cancellationToken)
@@ -1917,7 +1881,7 @@ public sealed partial class FiioK13DeviceService
     }
 
     private static async Task<byte[]?> ReadReportWithTimeoutAsync(
-        FileStream stream,
+        Stream stream,
         int inputReportLength,
         TimeSpan timeout,
         CancellationToken cancellationToken)

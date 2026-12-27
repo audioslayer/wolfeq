@@ -104,7 +104,7 @@ public sealed partial class FiioK13DeviceService
     }
 
     private static async Task<(byte Slot, int PreampDb, IReadOnlyList<WalkPlayCodec.Registers> Bands)> ReadWalkPlayStateAsync(
-        FileStream stream,
+        Stream stream,
         FiioDeviceProfile profile,
         List<string> log,
         CancellationToken cancellationToken)
@@ -126,7 +126,7 @@ public sealed partial class FiioK13DeviceService
     }
 
     private static async Task<byte[]> QueryWalkPlayAsync(
-        FileStream stream,
+        Stream stream,
         byte[] request,
         Func<byte[], bool> isReply,
         List<string> log,
@@ -158,7 +158,7 @@ public sealed partial class FiioK13DeviceService
         throw new TimeoutException("The DAC did not answer. Unplug it, plug it back in and try again.");
     }
 
-    private static async Task SendWalkPlayAsync(FileStream stream, byte[] report, List<string> log, CancellationToken cancellationToken)
+    private static async Task SendWalkPlayAsync(Stream stream, byte[] report, List<string> log, CancellationToken cancellationToken)
     {
         log.Add($"TX: {FormatHex(report)}");
         await stream.WriteAsync(report, cancellationToken).ConfigureAwait(false);

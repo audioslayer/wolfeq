@@ -120,7 +120,7 @@ public sealed partial class FiioK13DeviceService
         }
     }
 
-    private static async Task<KtMicroState> ReadKtMicroStateAsync(FileStream stream, List<string> log, CancellationToken cancellationToken)
+    private static async Task<KtMicroState> ReadKtMicroStateAsync(Stream stream, List<string> log, CancellationToken cancellationToken)
     {
         async Task<KtMicroCodec.RegisterValue> ReadAsync(byte register)
             => KtMicroCodec.Parse(await QueryKtMicroAsync(
@@ -149,7 +149,7 @@ public sealed partial class FiioK13DeviceService
         return new(isOn, KtMicroCodec.HasZeroDigitalGain(gain, flags), bands);
     }
 
-    private static async Task WriteKtMicroAsync(FileStream stream, KtMicroCodec.RegisterValue value, List<string> log, CancellationToken cancellationToken)
+    private static async Task WriteKtMicroAsync(Stream stream, KtMicroCodec.RegisterValue value, List<string> log, CancellationToken cancellationToken)
     {
         // A write is never repeated: a missing acknowledgement stops before SAVE.
         var reply = await QueryKtMicroAsync(
@@ -161,7 +161,7 @@ public sealed partial class FiioK13DeviceService
     }
 
     private static async Task<byte[]> QueryKtMicroAsync(
-        FileStream stream,
+        Stream stream,
         byte[] request,
         Func<byte[], bool> isReply,
         int attempts,
@@ -188,7 +188,7 @@ public sealed partial class FiioK13DeviceService
         throw new TimeoutException("The device did not answer. Unplug it, plug it back in and try again.");
     }
 
-    private static async Task SendKtMicroAsync(FileStream stream, byte[] frame, List<string> log, CancellationToken cancellationToken)
+    private static async Task SendKtMicroAsync(Stream stream, byte[] frame, List<string> log, CancellationToken cancellationToken)
     {
         if (!KtMicroCodec.IsAllowed(frame))
         {
