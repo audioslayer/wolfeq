@@ -794,7 +794,7 @@ public static class FiioDeviceProfiles
     };
 
     // K15: FiiO's web control sends the ordinary FiiO commands over the USB serial port (57600 baud), not HID.
-    // Preset numbers and limits are taken from that app. Not yet tested on a real unit, so it is save-only.
+    // Preset numbers and limits are taken from that app. Reading and writing were confirmed on a real unit by a user; live writes stay off.
     public static readonly FiioDeviceProfile K15 = Btr17 with
     {
         Id = "fiio-k15",
@@ -823,7 +823,6 @@ public static class FiioDeviceProfiles
         SupportsEqReadback = true,
         SupportsEqSwitchRead = false,
         ProductNameAliases = ["FIIO K15", "K15"],
-        IsVerified = false,
         UsesFiioSerial = true,
         ImageId = null
     };

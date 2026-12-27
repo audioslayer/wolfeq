@@ -193,6 +193,7 @@ Results are also written to `%LOCALAPPDATA%\WolfEQ\automation-result.json`. Use 
 |:-:|-|-|
 | <img src="Assets/devices/fiio-k13-r2r.png" width="64" alt="" /> | **FiiO K13 R2R** | 10 bands, USER 1-10. Live sync, load from slot, slot names, lights, USB and COAX input switching. |
 | <img src="Assets/devices/fiio-k17-r2r.png" width="64" alt="" /> | **FiiO K17 R2R** | 31 bands, USER 1-10 over the RS232 USB port. Every save is read back and checked. Experimental. |
+| <img src="Assets/devices/fiio-k15.png" width="64" alt="" /> | **FiiO K15** | 10 bands, USER 1-10 over its USB serial port. Load from device. USB audio is optional. |
 | <img src="Assets/devices/fiio-k17.png" width="64" alt="" /> | **FiiO K17** | 31 bands, USER 1-10 over the RS232 USB port. Every save is read back and checked. |
 | <img src="Assets/devices/fiio-k19.png" width="64" alt="" /> | **FiiO K19** | 31 bands, USER 1-10 over the RS232 USB port. Every save is read back and checked. |
 | <img src="Assets/devices/fiio-br15-r2r.png" width="64" alt="" /> | **FiiO BR15 R2R** | 10 bands, USER 1-10. |
@@ -221,7 +222,7 @@ Results are also written to `%LOCALAPPDATA%\WolfEQ\automation-result.json`. Use 
 **Live sync** plays your edits on the device as you make them. On the others, choose **Write** to save your EQ to a slot.
 
 - For full Windows audio format support, set the K13 to **UAC2.0** mode. With EQ on, FiiO limits the K13 R2R to PCM 192 kHz / 24-bit, turns MQA off, and can briefly reconnect USB when you switch EQ.
-- The K17 R2R, K17 and K19 need a second USB cable from their rear RS232 port. They have no preamp, so WolfEQ tells you how far to turn the volume down. The K15 is experimental and takes its EQ through its USB serial port (USB audio is optional). The K11 R2R is not supported yet.
+- The K17 R2R, K17 and K19 need a second USB cable from their rear RS232 port. They have no preamp, so WolfEQ tells you how far to turn the volume down. The K15 takes its EQ through its own USB serial port, and USB audio is optional. The K11 R2R is not supported yet.
 - **Experimental** devices are built from published work and not yet tested by us on a real unit. Start with a low-gain EQ.
 
 WolfEQ is developed on the K13 R2R. Other devices build on published work by [DevicePEQ](https://github.com/jeromeof/devicePEQ) (0BSD), [Contour](https://github.com/Chronosauros/contour) (Apache-2.0) and fiioctl (MIT). Thank you! See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
