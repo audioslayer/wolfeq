@@ -438,8 +438,8 @@
                                     <DockPanel LastChildFill="True" Margin="0,0,0,6">
                                         <Button Style="{StaticResource SettingsActionButton}" Tag="MagnifyingGlass" Content="Refresh" DockPanel.Dock="Right" Command="{Binding RefreshUsbDevicesCommand}" Padding="10,4" MinHeight="28" Margin="8,0,0,0" ToolTip="Look for connected USB devices"/>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="USB" Style="{StaticResource CardTitle}"/>
-                                            <TextBlock Text="Equalizer &amp; USER slots" Style="{StaticResource DimText}" Margin="0,2,0,0"/>
+                                            <TextBlock Text="{Binding ConnectionCardTitle}" Style="{StaticResource CardTitle}"/>
+                                            <TextBlock Text="{Binding ConnectionCardSubtitle}" Style="{StaticResource DimText}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                                         </StackPanel>
                                     </DockPanel>
                                     <Grid>
@@ -448,14 +448,14 @@
                                                 <DataTemplate><TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" MaxWidth="305" ToolTip="{Binding Path}"/></DataTemplate>
                                             </ComboBox.ItemTemplate>
                                         </ComboBox>
-                                        <TextBlock Text="Select a USB device" Margin="12,0,32,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource WolfDimBrush}">
+                                        <TextBlock Text="{Binding ConnectionPlaceholder}" Margin="12,0,32,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource WolfDimBrush}">
                                             <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding SelectedUsbDevice}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
                                         </TextBlock>
                                     </Grid>
                                 </StackPanel>
                             </Border>
                             <DockPanel LastChildFill="True" Margin="0,0,0,12">
-                                <Button Style="{StaticResource SettingsPrimaryButton}" Tag="Link" Content="Save USB device" DockPanel.Dock="Right" Command="{Binding SaveDeviceBindingCommand}" Padding="12,6" Margin="10,0,0,0"/>
+                                <Button Style="{StaticResource SettingsPrimaryButton}" Tag="Link" Content="{Binding ConnectionSaveText}" DockPanel.Dock="Right" Command="{Binding SaveDeviceBindingCommand}" Padding="12,6" Margin="10,0,0,0"/>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="Only this unit is used." Style="{StaticResource DimText}" VerticalAlignment="Center"/><controls:HelpTip Title="Save USB device" Text="Saves the USB device and name above. WolfEQ never talks to another unit. If you move the K13 to a different USB port, pick it again here."/></StackPanel>
                             </DockPanel>
 

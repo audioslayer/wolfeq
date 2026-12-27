@@ -2852,6 +2852,17 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// Shared by the manual picker and auto-detection.
     /// </summary>
     /// <summary>Profile switch tail shared by the picker and the Software EQ startup restore.</summary>
+    // Settings connection card: devices reached over serial must not read as plain USB.
+    public string ConnectionCardTitle => SelectedDeviceProfile.UsesFiioSerial ? "USB serial"
+        : SelectedDeviceProfile.UsesDspSerial ? "USB + RS232" : "USB";
+
+    public string ConnectionCardSubtitle => SelectedDeviceProfile.UsesFiioSerial ? "EQ goes over the serial cable. USB audio is optional."
+        : SelectedDeviceProfile.UsesDspSerial ? "Connect both cables. EQ goes over the rear RS232 port." : "Equalizer & USER slots";
+
+    public string ConnectionPlaceholder => SelectedDeviceProfile.UsesFiioSerial ? "Select your device" : "Select a USB device";
+
+    public string ConnectionSaveText => SelectedDeviceProfile.UsesFiioSerial ? "Save device" : "Save USB device";
+
     private void SwitchDeviceProfile(FiioDeviceProfile value)
     {
         ApplyDeviceProfile(value);
@@ -2869,6 +2880,10 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         EnsureBandTemplateMatchesProfile(value);
         ResetEditHistory();
         OnPropertyChanged(nameof(DeviceProfileCapabilityText));
+        OnPropertyChanged(nameof(ConnectionCardTitle));
+        OnPropertyChanged(nameof(ConnectionCardSubtitle));
+        OnPropertyChanged(nameof(ConnectionPlaceholder));
+        OnPropertyChanged(nameof(ConnectionSaveText));
         OnPropertyChanged(nameof(SelectedDeviceSupportsBleInput));
         OnPropertyChanged(nameof(SelectedDeviceSupportsBleLighting));
         OnPropertyChanged(nameof(IntegrationSlots));
