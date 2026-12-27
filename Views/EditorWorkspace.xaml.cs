@@ -19,10 +19,9 @@ public partial class EditorWorkspace : UserControl
     {
         InitializeComponent();
         InitializeSpectrum();
-        BandPanel.AddHandler(Expander.ExpandedEvent, new RoutedEventHandler(BandExpansionChanged));
-        BandPanel.AddHandler(Expander.CollapsedEvent, new RoutedEventHandler(BandExpansionChanged));
+        BandPanel.LayoutChanged += (_, _) => UpdateBandLayout();
         WorkspaceGrid.SizeChanged += (_, _) => ConstrainBandHeight();
-        BandExpansionChanged(this, new RoutedEventArgs());
+        UpdateBandLayout();
         Loaded += (_, _) => Graph.SelectedBand ??= Graph.Bands?.OrderBy(b => b.FrequencyHz).ThenBy(b => b.Number).FirstOrDefault();
     }
 
@@ -41,16 +40,6 @@ public partial class EditorWorkspace : UserControl
         Graph.SelectedBand = null;
         Graph.Focus();
         e.Handled = true;
-    }
-
-    private void ToolMenuItem_Click(object sender, RoutedEventArgs e)
-    {
-        ToolsPopup.IsOpen = false;
-    }
-
-    private void ToolsPopup_Closed(object? sender, EventArgs e)
-    {
-        ToolsButton.IsChecked = false;
     }
 
     private void StripValueBox_KeyDown(object sender, KeyEventArgs e)

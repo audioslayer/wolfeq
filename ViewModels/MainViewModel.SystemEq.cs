@@ -208,7 +208,6 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(Bands));
         OnPropertyChanged(nameof(DeviceBandEditorTitle));
         OnPropertyChanged(nameof(BandCardWidth));
-        OnPropertyChanged(nameof(SupportsK13PresetTools));
         RefreshHeadroomProperties();
         ResetEditHistory();
         return false;

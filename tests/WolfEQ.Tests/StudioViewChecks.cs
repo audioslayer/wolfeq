@@ -105,28 +105,23 @@ internal static class StudioViewChecks
         Assert.All(renameButtons, button => Assert.Contains(button.CommandParameter, model.DeviceUserPresets));
         model.DeviceUserPresets[0] = unnamedSlot;
 
-        var tools = (Popup)editor.FindName("ToolsPopup");
-        var toolsContent = (FrameworkElement)tools.Child;
-        toolsContent.DataContext = model;
-        Render(toolsContent, 400, 540, "studio-tools");
-        var toolsTabs = (TabControl)editor.FindName("ToolsTabs");
-        var toolCommands = new HashSet<System.Windows.Input.ICommand>();
-        foreach (TabItem tab in toolsTabs.Items)
-        {
-            toolsTabs.SelectedItem = tab;
-            Layout(toolsContent, 400, 540);
-            foreach (var expander in Descendants(toolsContent).OfType<Expander>()) expander.IsExpanded = true;
-            Layout(toolsContent, 400, 540);
-            toolsContent.Measure(new Size(400, double.PositiveInfinity));
-            Assert.Equal(540, toolsContent.DesiredSize.Height);
-            foreach (var button in Descendants(toolsContent).OfType<Button>().Where(button => button.Command is not null))
-                toolCommands.Add(button.Command);
-            Render(toolsContent, 400, 540, "studio-tools-" + tab.Header.ToString()!.ToLowerInvariant());
-        }
-        Assert.Equal(16, toolCommands.Count);
-        Assert.Contains(model.CaptureCompareCommand, toolCommands);
-        Assert.Contains(model.ApplyAutoHeadroomCommand, toolCommands);
-        toolsTabs.SelectedIndex = 0;
+        // The tools open from the switcher on the band bar and stay in view in the smallest window.
+        ((Expander)bands.FindName("ControlsExpander")).IsExpanded = false;
+        Layout(content, 1280, 720);
+        Render(content, 1280, 720, "studio-bar-compact");
+        Descendants(bands).OfType<RadioButton>().Single(b => Equals(b.Content, "Tools")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Layout(content, 1280, 720);
+        Render(content, 1280, 720, "studio-tools-compact");
+        Layout(content, 1586, 992);
+        Render(content, 1586, 992, "studio-tools");
+        Layout(content, 1280, 720);
+        var toolRow = (Grid)bands.FindName("EditTools");
+        Assert.True(toolRow.TranslatePoint(new Point(0, toolRow.ActualHeight), content).Y <= 720, "Tools must be in view in a small window.");
+        var toolButtons = Descendants(toolRow).OfType<Button>().ToArray();
+        Assert.Equal(11, toolButtons.Select(button => button.Command).OfType<System.Windows.Input.ICommand>().Distinct().Count());
+        Assert.Equal(11, toolButtons.Length);
+        Assert.All(toolButtons, button => Assert.True(button.ActualWidth > 0 && button.ToolTip is string));
+        Assert.Same(model.CaptureCompareCommand, ((Button)editor.FindName("StartCompareButton")).Command);
 
         foreach (var section in new[] { "Your device", "Sound", "Lights", "Windows output", "Shortcuts", "Look", "About" })
         {

@@ -177,9 +177,94 @@ public sealed class TargetCurveTests
         Assert.False(model.CanShowTargetCurve);
     }
 
-    private static void ReadBack(MainViewModel model, double firstGain)
+    [Fact]
+    public async Task SlotRemembersItsHeadphone_AfterARestart()
+    {
+        const string usb = "USB-TARGET-TEST";
+        var slot = new MainViewModel().DeviceUserPresets[0].PresetId;
+        var (first, _) = Open(@"lab\over-ear\One");
+        Bind(first, usb);
+        Invoke(first, "RememberSlotContent", usb, first.SelectedDeviceProfile.Id, slot, "My One", @"lab\over-ear\One");
+
+        var restarted = Restarted(usb);
+        ReadBack(restarted, 3, slot);
+        Assert.Null(restarted.SelectedPreset);
+        Assert.True(restarted.CanShowTargetCurve);
+        restarted.IsTargetCurveShown = true;
+        await restarted.TargetCurveLoad;
+        Assert.NotNull(restarted.TargetCurve);
+        // Writing it back keeps the slot's own name, not "From USER 1".
+        Assert.Equal("My One", Invoke(restarted, "NameForWrittenEditor", EqPreset.AnandaMusic(), slot));
+
+        // Another EQ in the slot forgets the headphone.
+        Invoke(first, "RememberSlotContent", usb, first.SelectedDeviceProfile.Id, slot, "From USER 1", null);
+        restarted = Restarted(usb);
+        ReadBack(restarted, 3, slot);
+        Assert.False(restarted.CanShowTargetCurve);
+    }
+
+    [Fact]
+    public async Task SlotFromAnOlderVersion_IsFoundByItsAutoEqName_OrSaysWhatToDo()
+    {
+        const string usb = "USB-OLD-SLOT-TEST";
+        var model = Restarted(usb);
+        var slot = model.DeviceUserPresets[0].PresetId;
+        Invoke(model, "RememberSlotName", usb, model.SelectedDeviceProfile.Id, slot, "AutoEq - One (lab)");
+        ReadBack(model, 3, slot);
+        Assert.True(model.CanShowTargetCurve);
+
+        model.TargetCurveLookup = (_, _) => Task.FromResult<string?>(null);
+        model.IsTargetCurveShown = true;
+        await model.TargetCurveLoad;
+        Assert.False(model.IsTargetCurveShown);
+        Assert.Contains("Library", model.TargetCurveProblem);
+
+        model.TargetCurveLookup = (name, _) => Task.FromResult<string?>(name == "AutoEq - One (lab)" ? @"lab\over-ear\One" : null);
+        model.IsTargetCurveShown = true;
+        await model.TargetCurveLoad;
+        Assert.NotNull(model.TargetCurve);
+        Assert.Null(model.TargetCurveProblem);
+
+        // Found once, it is remembered and needs no lookup.
+        model = Restarted(usb);
+        model.TargetCurveLookup = (_, _) => throw new InvalidOperationException("looked up again");
+        ReadBack(model, 3, slot);
+        model.IsTargetCurveShown = true;
+        await model.TargetCurveLoad;
+        Assert.NotNull(model.TargetCurve);
+    }
+
+    [Fact]
+    public void FindsAMeasurementByName()
+    {
+        AutoEqProfileIndexEntry Entry(string name, string rig) => new(name, "lab", rig, $"lab/over-ear/{name}", "x");
+        var index = new[] { Entry("One", ""), Entry("Two", ""), Entry("Two", "") with { EncodedRelativePath = "lab/in-ear/Two" } };
+        Assert.Equal(@"lab\over-ear\One", AutoEqGitHubProfileService.FindMeasurementByName(index, "AutoEq - One (lab)"));
+        Assert.Null(AutoEqGitHubProfileService.FindMeasurementByName(index, "AutoEq - Two (lab)"));
+        // A slot you named after the headphone works too.
+        Assert.Equal(@"lab\over-ear\One", AutoEqGitHubProfileService.FindMeasurementByName(index, "one"));
+        Assert.Null(AutoEqGitHubProfileService.FindMeasurementByName(index, "Movies"));
+        var oratory = Entry("Two", "") with { SourceName = "oratory1990", EncodedRelativePath = "oratory1990/over-ear/Two" };
+        Assert.Equal(@"oratory1990\over-ear\Two", AutoEqGitHubProfileService.FindMeasurementByName([.. index, oratory], "Two"));
+    }
+
+    private static object? Invoke(MainViewModel model, string method, params object?[] arguments)
+        => typeof(MainViewModel).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(model, arguments);
+
+    private static void Bind(MainViewModel model, string usb)
+        => typeof(MainViewModel).GetField("_binding", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(model, new DeviceBindingSettings { UsbPath = usb });
+
+    private static MainViewModel Restarted(string usb)
+    {
+        var model = new MainViewModel { TargetCurveDownload = (_, _) => Task.FromResult(TargetCurve.ParseAutoEqCsv(Csv(_ => 1, _ => 1))) };
+        Bind(model, usb);
+        Invoke(model, "RefreshLocalSlotNames");
+        return model;
+    }
+
+    private static void ReadBack(MainViewModel model, double firstGain, byte slot = 0)
         => typeof(MainViewModel).GetMethod("ApplySnapshotToEditor", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(model,
-            [new K13EqReadback(null!, model.SelectedDeviceProfile, 0, null, -3, true,
+            [new K13EqReadback(null!, model.SelectedDeviceProfile, slot, null, -3, true,
                 [new K13EqBandReadback(1, 100, firstGain, 1.02, 0), new K13EqBandReadback(2, 3000, -2, 1, 0)], [])]);
 
     private static (MainViewModel Model, EqPreset Preset) Open(string path)

@@ -39,14 +39,70 @@
    <Setter Property="BorderThickness" Value="0,0,1,0"/><Setter Property="Padding" Value="8,4"/><Setter Property="Margin" Value="0,0,0,4"/>
   </Style>
   <Style TargetType="TabControl"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabControl"><ContentPresenter ContentSource="SelectedContent"/></ControlTemplate></Setter.Value></Setter></Style>
-  <Style x:Key="ViewChoice" TargetType="RadioButton"><Setter Property="FontSize" Value="14"/>
-   <Setter Property="Foreground" Value="{DynamicResource WolfMutedBrush}"/><Setter Property="Padding" Value="12,3"/><Setter Property="Cursor" Value="Hand"/>
+  <!-- One switcher for every view under the curve. Lit only while its view is open. -->
+  <Style x:Key="ViewChoice" TargetType="RadioButton"><Setter Property="FontSize" Value="13"/>
+   <Setter Property="Foreground" Value="{DynamicResource WolfMutedBrush}"/><Setter Property="Padding" Value="13,6"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="FocusVisualStyle" Value="{StaticResource ControlFocusVisual}"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
-    <Border x:Name="Rail" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="{TemplateBinding Padding}" Background="Transparent"><ContentPresenter/></Border>
+    <Border x:Name="Pill" Background="Transparent" CornerRadius="{StaticResource RadiusControl}" Padding="{TemplateBinding Padding}">
+     <StackPanel Orientation="Horizontal">
+      <Path Width="15" Height="15" Margin="0,0,8,0" Stretch="Uniform" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" VerticalAlignment="Center"
+            Stroke="{TemplateBinding Foreground}" Data="{Binding (local:BandControls.Icon), RelativeSource={RelativeSource TemplatedParent}}"/>
+      <ContentPresenter VerticalAlignment="Center"/>
+     </StackPanel>
+    </Border>
     <ControlTemplate.Triggers>
      <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource WolfTextBrush}"/></Trigger>
-     <Trigger Property="IsChecked" Value="True"><Setter TargetName="Rail" Property="BorderBrush" Value="{DynamicResource WolfGreenBrush}"/><Setter Property="Foreground" Value="{DynamicResource WolfTextBrush}"/></Trigger>
-     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Rail" Property="Background" Value="{DynamicResource WolfAccentHoverBrush}"/></Trigger>
+     <MultiDataTrigger><MultiDataTrigger.Conditions>
+       <Condition Binding="{Binding IsChecked, RelativeSource={RelativeSource Self}}" Value="True"/>
+       <Condition Binding="{Binding IsExpanded, RelativeSource={RelativeSource AncestorType=Expander}}" Value="True"/>
+      </MultiDataTrigger.Conditions>
+      <Setter TargetName="Pill" Property="Background" Value="{DynamicResource WolfAccentHoverBrush}"/><Setter Property="Foreground" Value="{DynamicResource WolfGreenBrush}"/>
+     </MultiDataTrigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <!-- A band at a glance while the views are closed: its number, its gain, and a click to select it. -->
+  <DataTemplate x:Key="BandChipTemplate">
+   <Button x:Name="BandChip" Click="SelectBand_Click" Cursor="Hand" Margin="2,0" FocusVisualStyle="{StaticResource ControlFocusVisual}" ToolTip="{Binding FrequencyHz, StringFormat={}{0:N0} Hz}" ToolTipService.InitialShowDelay="200">
+    <Button.Tag><MultiBinding Converter="{StaticResource BandBrush}">
+     <Binding Path="(ItemsControl.AlternationIndex)" RelativeSource="{RelativeSource AncestorType=ContentPresenter}"/><Binding Path="Bands.Count" ElementName="Root"/><Binding Path="Tag" ElementName="Root"/>
+    </MultiBinding></Button.Tag>
+    <Button.Template><ControlTemplate TargetType="Button">
+     <Border x:Name="Chip" Background="{DynamicResource WolfBgBrush}" BorderBrush="Transparent" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Padding="6,4" ClipToBounds="True">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+       <TextBlock x:Name="ChipNumber" Text="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=ContentPresenter}, Converter={StaticResource Ordinal}, ConverterParameter=Number}" Foreground="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center"/>
+       <TextBlock x:Name="ChipGain" Text="{Binding GainDb, StringFormat={}{0:+0.0;-0.0;0.0}}" Foreground="{DynamicResource WolfTextBrush}" FontSize="12" FontWeight="Normal" Margin="7,0,0,0" VerticalAlignment="Center"/>
+      </StackPanel>
+     </Border>
+     <ControlTemplate.Triggers>
+      <DataTrigger Binding="{Binding FilterType, Converter={StaticResource HasGain}}" Value="False"><Setter TargetName="ChipGain" Property="Text" Value="–"/></DataTrigger>
+      <DataTrigger Binding="{Binding Enabled}" Value="False"><Setter TargetName="ChipGain" Property="Text" Value="off"/><Setter TargetName="Chip" Property="Opacity" Value="0.5"/></DataTrigger>
+      <DataTrigger Binding="{Binding HasManyBands, ElementName=Root}" Value="True"><Setter TargetName="ChipGain" Property="Visibility" Value="Collapsed"/><Setter TargetName="Chip" Property="Padding" Value="0,4"/><Setter TargetName="ChipNumber" Property="FontSize" Value="10"/></DataTrigger>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chip" Property="BorderBrush" Value="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/></Trigger>
+      <DataTrigger Value="True"><DataTrigger.Binding><MultiBinding Converter="{StaticResource SameBand}">
+        <Binding/><Binding Path="SelectedBand" RelativeSource="{RelativeSource AncestorType=local:BandControls}"/>
+       </MultiBinding></DataTrigger.Binding><Setter TargetName="Chip" Property="BorderBrush" Value="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/></DataTrigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate></Button.Template>
+   </Button>
+  </DataTemplate>
+  <!-- One tool: what it does to the sound, drawn as a small curve or icon, over its name. -->
+  <Style x:Key="ToolTile" TargetType="Button">
+   <Setter Property="Foreground" Value="{DynamicResource WolfMutedBrush}"/><Setter Property="Margin" Value="3,0"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="FocusVisualStyle" Value="{StaticResource ControlFocusVisual}"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border x:Name="Card" Background="{DynamicResource WolfShellBrush}" BorderBrush="{DynamicResource WolfLineBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="6,12,6,10">
+     <StackPanel>
+      <Path Width="52" Height="24" Stretch="None" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" HorizontalAlignment="Center"
+            Stroke="{DynamicResource WolfGreenBrush}" Data="{Binding (local:BandControls.Icon), RelativeSource={RelativeSource TemplatedParent}}"/>
+      <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,9,0,0"/>
+     </StackPanel>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Card" Property="Background" Value="{DynamicResource WolfAccentHoverBrush}"/><Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource WolfGreenBrush}"/><Setter Property="Foreground" Value="{DynamicResource WolfTextBrush}"/></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter TargetName="Card" Property="Opacity" Value="0.7"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Card" Property="Opacity" Value="0.4"/></Trigger>
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
@@ -129,15 +185,19 @@
  </UserControl.Resources>
  <Border Style="{StaticResource PanelBorder}" Padding="0" BorderThickness="0">
   <Expander x:Name="ControlsExpander" IsExpanded="False" HorizontalContentAlignment="Stretch">
-   <Expander.Header><DockPanel LastChildFill="False">
-    <TextBlock Text="Band controls" Style="{StaticResource PanelTitle}" VerticalAlignment="Center"/>
-    <controls:HelpTip Title="Band controls" Text="Knobs turn gain, frequency and width. Faders show each band as a slider you can drag. Table lists every value in rows for exact typing." MouseLeftButtonDown="HelpTip_MouseLeftButtonDown"/>
-    <TextBlock x:Name="Summary" Margin="14,0,0,0" Style="{StaticResource MutedText}" TextWrapping="NoWrap" VerticalAlignment="Center"/>
-    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" Margin="24,0,0,0">
-     <RadioButton Content="Knobs" GroupName="BandView" Style="{StaticResource ViewChoice}" IsChecked="{Binding IsSelected, ElementName=KnobsTab, Mode=OneWay}" Tag="2" Click="ViewChoice_Click"/>
-     <RadioButton Content="Faders" GroupName="BandView" Style="{StaticResource ViewChoice}" IsChecked="{Binding IsSelected, ElementName=FadersTab, Mode=OneWay}" Tag="0" Click="ViewChoice_Click"/>
-     <RadioButton Content="Table" GroupName="BandView" Style="{StaticResource ViewChoice}" IsChecked="{Binding IsSelected, ElementName=TableTab, Mode=OneWay}" Tag="1" Click="ViewChoice_Click"/>
-    </StackPanel>
+   <Expander.Header><DockPanel>
+    <Border DockPanel.Dock="Left" Background="{DynamicResource WolfBgBrush}" CornerRadius="{StaticResource RadiusControl}" Padding="3" VerticalAlignment="Center">
+     <StackPanel Orientation="Horizontal">
+      <RadioButton Content="Knobs" GroupName="BandView" Style="{StaticResource ViewChoice}" local:BandControls.Icon="M10,2 A8,8 0 1 1 9.99,2 M10,5 V10" IsChecked="{Binding IsSelected, ElementName=KnobsTab, Mode=OneWay}" Tag="2" Click="ViewChoice_Click" ToolTip="A set of knobs for every band"/>
+      <RadioButton Content="Faders" GroupName="BandView" Style="{StaticResource ViewChoice}" local:BandControls.Icon="M4,2 V18 M10,2 V18 M16,2 V18 M2,12 H6 M8,6 H12 M14,14 H18" IsChecked="{Binding IsSelected, ElementName=FadersTab, Mode=OneWay}" Tag="0" Click="ViewChoice_Click" ToolTip="A slider for every band"/>
+      <RadioButton Content="Table" GroupName="BandView" Style="{StaticResource ViewChoice}" local:BandControls.Icon="M2,3 H18 V17 H2 Z M2,8 H18 M2,12.5 H18 M8,3 V17" IsChecked="{Binding IsSelected, ElementName=TableTab, Mode=OneWay}" Tag="1" Click="ViewChoice_Click" ToolTip="Every value in rows, for exact typing"/>
+      <RadioButton Content="Tools" GroupName="BandView" Style="{StaticResource ViewChoice}" local:BandControls.Icon="M3,17 L12,8 M14,2 V6 M12,4 H16 M17,9 V12 M15.5,10.5 H18.5 M7,3 V5 M6,4 H8" IsChecked="{Binding IsSelected, ElementName=ToolsTab, Mode=OneWay}" Tag="3" Click="ViewChoice_Click" ToolTip="Quick sound changes, band tools and copy"/>
+     </StackPanel>
+    </Border>
+    <TextBlock x:Name="Summary" DockPanel.Dock="Right" Margin="16,0,4,0" Style="{StaticResource MutedText}" TextWrapping="NoWrap" VerticalAlignment="Center"/>
+    <ItemsControl x:Name="BandChips" Margin="14,0,0,0" MaxWidth="1100" VerticalAlignment="Center" ItemsSource="{Binding Source={StaticResource OrderedBands}}" ItemTemplate="{StaticResource BandChipTemplate}" AlternationCount="1000">
+     <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+    </ItemsControl>
    </DockPanel></Expander.Header>
    <Grid Margin="0,4,0,0">
 
@@ -145,6 +205,37 @@
      <TabItem x:Name="FadersTab" Header="_Faders"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"><ItemsControl ItemsSource="{Binding Source={StaticResource OrderedBands}}" ItemTemplate="{StaticResource Fader}" AlternationCount="1000"><ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl></ScrollViewer></TabItem>
      <TabItem x:Name="TableTab" Header="_Table"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions><Grid><Grid.Style><Style TargetType="Grid"><Setter Property="Margin" Value="8,0,8,5"/><Style.Triggers><DataTrigger Binding="{Binding ComputedVerticalScrollBarVisibility, ElementName=TableScroll}" Value="Visible"><Setter Property="Margin" Value="8,0,16,5"/></DataTrigger></Style.Triggers></Style></Grid.Style><Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Band" Style="{StaticResource TinyLabel}" Margin="10,0,0,0"/><TextBlock Grid.Column="1" Text="State" Style="{StaticResource TinyLabel}" Margin="6,0,0,0"/><TextBlock Grid.Column="2" Text="Filter shape" Style="{StaticResource TinyLabel}" Margin="4,0,0,0"/><TextBlock Grid.Column="3" Text="Frequency (Hz)" Style="{StaticResource TinyLabel}" HorizontalAlignment="Center"/><TextBlock Grid.Column="4" Text="Gain (dB)" Style="{StaticResource TinyLabel}" HorizontalAlignment="Center"/><TextBlock Grid.Column="5" Text="Width (Q)" Style="{StaticResource TinyLabel}" HorizontalAlignment="Center"/></Grid><ScrollViewer x:Name="TableScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><ItemsControl ItemsSource="{Binding Source={StaticResource OrderedBands}}" ItemTemplate="{StaticResource TableRow}" AlternationCount="1000"/></ScrollViewer></Grid></TabItem>
      <TabItem x:Name="KnobsTab" Header="_Knobs"><ScrollViewer x:Name="KnobsPanel" MouseEnter="KnobsPanel_MouseChanged" MouseLeave="KnobsPanel_MouseChanged" IsKeyboardFocusWithinChanged="KnobsPanel_Changed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"><ItemsControl ItemsSource="{Binding Source={StaticResource KnobBands}}" ItemTemplate="{StaticResource KnobTile}" AlternationCount="1000"><ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl></ScrollViewer></TabItem>
+     <TabItem x:Name="ToolsTab" Header="_Tools">
+      <Grid x:Name="EditTools" Margin="9,6,9,12" VerticalAlignment="Top">
+       <Grid.ColumnDefinitions><ColumnDefinition Width="5*"/><ColumnDefinition Width="20"/><ColumnDefinition Width="4*"/><ColumnDefinition Width="20"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+       <StackPanel>
+        <TextBlock Text="Sound" Style="{StaticResource TinyLabel}" Margin="4,0,0,6"/>
+        <UniformGrid Rows="1">
+         <Button Style="{StaticResource ToolTile}" Content="More bass" local:BandControls.Icon="M0,4 C14,4 16,17 30,17 H52" Command="{Binding AddBassCommand}" ToolTip="Add weight and impact to the low end"/>
+         <Button Style="{StaticResource ToolTile}" Content="Warmer" local:BandControls.Icon="M0,6 C10,6 14,12 26,12 S42,19 52,19" Command="{Binding AddWarmthCommand}" ToolTip="A little more low end and less bite up top"/>
+         <Button Style="{StaticResource ToolTile}" Content="Softer treble" local:BandControls.Icon="M0,7 H22 C34,7 36,20 52,20" Command="{Binding SoftenTrebleCommand}" ToolTip="Take the edge off bright or harsh recordings"/>
+         <Button Style="{StaticResource ToolTile}" Content="Gaming" local:BandControls.Icon="M0,18 C12,18 14,14 20,14 S28,4 33,4 S41,18 45,18 S50,14 52,14" Command="{Binding AddGamingClarityCommand}" ToolTip="Bring footsteps and voices forward"/>
+         <Button Style="{StaticResource ToolTile}" Content="Smooth" local:BandControls.Icon="M0,18 C14,18 16,6 26,6 S38,18 52,18" Command="{Binding SmoothBandsCommand}" ToolTip="Ease very sharp or strong bands: no more than 8 dB, no narrower than Q 4"/>
+        </UniformGrid>
+       </StackPanel>
+       <StackPanel Grid.Column="2">
+        <TextBlock Text="Bands" Style="{StaticResource TinyLabel}" Margin="4,0,0,6"/>
+        <UniformGrid Rows="1">
+         <Button Style="{StaticResource ToolTile}" Content="Sort" local:BandControls.Icon="M17,20 V16 M23,20 V12 M29,20 V8 M35,20 V4" Command="{Binding SortBandsByFrequencyCommand}" ToolTip="Number the bands from low to high frequency"/>
+         <Button Style="{StaticResource ToolTile}" Content="All on" local:BandControls.Icon="M26,3 V11 M21,6 A8,8 0 1 0 31,6" Command="{Binding EnableAllBandsCommand}" ToolTip="Turn every band on"/>
+         <Button Style="{StaticResource ToolTile}" Content="All off" local:BandControls.Icon="M26,3 V11 M21,6 A8,8 0 1 0 31,6 M17,21 L35,3" Command="{Binding BypassAllBandsCommand}" ToolTip="Turn every band off and keep its settings"/>
+         <Button Style="{StaticResource ToolTile}" Content="Flat" local:BandControls.Icon="M0,12 H52" Command="{Binding ZeroAllGainsCommand}" ToolTip="Set every gain and the preamp to 0 dB"/>
+        </UniformGrid>
+       </StackPanel>
+       <StackPanel Grid.Column="4">
+        <TextBlock Text="Copy" Style="{StaticResource TinyLabel}" Margin="4,0,0,6"/>
+        <UniformGrid Rows="1">
+         <Button Style="{StaticResource ToolTile}" Content="Summary" local:BandControls.Icon="M21,4 H34 V17 H21 Z M18,7 V20 H31 M24,8 H31 M24,12 H28" Command="{Binding CopyTuningCardCommand}" AutomationProperties.Name="Copy EQ summary" ToolTip="Copy a short overview, ready to paste into a post or message"/>
+         <Button Style="{StaticResource ToolTile}" Content="Full report" local:BandControls.Icon="M19,3 H28 L33,8 V21 H19 Z M28,3 V8 H33 M22,12 H30 M22,16 H30" Command="{Binding CopyTuningReportCommand}" AutomationProperties.Name="Copy full EQ report" ToolTip="Copy every band setting, with headroom and device details"/>
+        </UniformGrid>
+       </StackPanel>
+      </Grid>
+     </TabItem>
     </TabControl>
    </Grid>
   </Expander>

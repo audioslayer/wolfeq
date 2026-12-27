@@ -250,12 +250,11 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         BypassAllBandsCommand = new RelayCommand(BypassAllBands);
         ZeroAllGainsCommand = new RelayCommand(ZeroAllGains);
         SortBandsByFrequencyCommand = new RelayCommand(SortBandsByFrequency);
-        PrepareK13PresetCommand = new RelayCommand(PrepareK13Preset);
-        SmoothK13PresetCommand = new RelayCommand(SmoothK13Preset);
-        AddBassPunchCommand = new RelayCommand(AddBassPunchPreset);
-        AddWarmTiltCommand = new RelayCommand(AddWarmTiltPreset);
-        AddTrebleTamerCommand = new RelayCommand(AddTrebleTamerPreset);
-        AddGamingClarityCommand = new RelayCommand(AddGamingClarityPreset);
+        SmoothBandsCommand = new RelayCommand(SmoothBands);
+        AddBassCommand = new RelayCommand(AddBass);
+        AddWarmthCommand = new RelayCommand(AddWarmth);
+        SoftenTrebleCommand = new RelayCommand(SoftenTreble);
+        AddGamingClarityCommand = new RelayCommand(AddGamingClarity);
         OpenFiioSupportCommand = new RelayCommand(OpenFiioSupport);
         RefreshWindowsAudioFormatsCommand = new AsyncRelayCommand(RefreshWindowsAudioFormatsAsync);
         ApplyWindowsAudioQuickFormatCommand = new AsyncParameterRelayCommand(ApplyWindowsAudioQuickFormatAsync);
@@ -395,7 +394,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     public string BandInspectorHint => BuildBandInspectorHint();
     public string DeviceBandEditorTitle => $"{Bands.Count}-Band PEQ";
     public double BandCardWidth => Bands.Count > 24 ? 124 : Bands.Count > 16 ? 138 : 168;
-    public bool SupportsK13PresetTools => Bands.Count == 10 && SelectedDeviceProfile.BandCount == 10; // 31-band K17 deliberately excluded: the preset tools are 10-band only.
     public bool IsK13R2RSelected => SelectedDeviceProfile.Id == FiioDeviceProfiles.K13R2R.Id;
     public int FilteredPresetCount => FilteredPresets.Cast<EqPreset>().Count();
     public int GitHubProfileCount => GitHubProfiles.Count;
@@ -897,11 +895,10 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     public ICommand BypassAllBandsCommand { get; }
     public ICommand ZeroAllGainsCommand { get; }
     public ICommand SortBandsByFrequencyCommand { get; }
-    public ICommand PrepareK13PresetCommand { get; }
-    public ICommand SmoothK13PresetCommand { get; }
-    public ICommand AddBassPunchCommand { get; }
-    public ICommand AddWarmTiltCommand { get; }
-    public ICommand AddTrebleTamerCommand { get; }
+    public ICommand SmoothBandsCommand { get; }
+    public ICommand AddBassCommand { get; }
+    public ICommand AddWarmthCommand { get; }
+    public ICommand SoftenTrebleCommand { get; }
     public ICommand AddGamingClarityCommand { get; }
     public ICommand OpenFiioSupportCommand { get; }
     public AsyncRelayCommand RefreshWindowsAudioFormatsCommand { get; }
@@ -1172,6 +1169,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         }
 
         OnPropertyChanged(nameof(Bands));
+        RestoreSlotTarget(snapshot.PresetId, snapshot.Profile.Id);
         RefreshHeadroomProperties();
         ResetEditHistory();
     }
@@ -2304,7 +2302,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         IsProfileLibraryDirty = false;
         EditorSession.NotifySavedToLibrary();
         if (syncedSlotId is byte savedSlotId)
-            RememberSlotName(_binding.UsbPath, SelectedDeviceProfile.Id, savedSlotId, name);
+            RememberSlotContent(_binding.UsbPath, SelectedDeviceProfile.Id, savedSlotId, name, AutoEqGitHubProfileService.FindMeasurementPath(updated));
         Status = $"Saved '{name}' to your library.";
         AddLog(Status);
         error = null;
@@ -2389,9 +2387,10 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         IsDeviceBusy = true;
         try
         {
-            var writtenName = preset.Name;
+            var writtenName = NameForWrittenEditor(preset, targetSlotId);
+            var writtenMeasurement = _targetCurvePath;
             var result = await _deviceService.SaveCurrentUserPresetAsync(preset, targetSlotId);
-            RememberSlotName(_binding.UsbPath ?? result.Candidate.DevicePath, result.Profile.Id, result.PresetId, writtenName);
+            RememberSlotContent(_binding.UsbPath ?? result.Candidate.DevicePath, result.Profile.Id, result.PresetId, writtenName, writtenMeasurement);
             foreach (var line in result.TransportLog)
             {
                 AddLog($"  {line}");
@@ -2806,12 +2805,15 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private EqPreset BuildEditorPresetSnapshot(string? name = null)
     {
         var source = SelectedPreset;
+        var measurement = _targetCurvePath;
         return new EqPreset
         {
             Name = name ?? EditorContentDisplayName,
             Category = source?.Category ?? "Manual",
-            SourceName = source?.SourceName ?? "Device readback",
-            Description = source?.Description ?? "Editor content loaded from the device.",
+            SourceName = source?.SourceName ?? (measurement is null ? "Device readback" : AutoEqGitHubProfileService.SourceNameFor(measurement)),
+            Description = source?.Description ?? (measurement is null
+                ? "Editor content loaded from the device."
+                : AutoEqGitHubProfileService.DescribeSource("Loaded from the device.", measurement)),
             IsFavorite = source?.IsFavorite ?? false,
             PreampDb = PreampDb,
             Bands = new ObservableCollection<EqBand>(Bands.Select(band => band.Clone()))
@@ -2924,7 +2926,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(ShowShortcutSettings));
         OnPropertyChanged(nameof(LoadFromSlotToolTip));
         OnPropertyChanged(nameof(LiveDeviceEqSyncEnabled));
-        OnPropertyChanged(nameof(SupportsK13PresetTools));
         OnPropertyChanged(nameof(IsK13R2RSelected));
         LoadFromSlotCommand.RaiseCanExecuteChanged();
         RaiseDeviceControlsCanExecuteChanged();
@@ -2985,7 +2986,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(Bands));
         OnPropertyChanged(nameof(DeviceBandEditorTitle));
         OnPropertyChanged(nameof(BandCardWidth));
-        OnPropertyChanged(nameof(SupportsK13PresetTools));
         RefreshHeadroomProperties();
     }
 
@@ -3044,7 +3044,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         {
             var writtenName = preset.Name;
             var result = await _deviceService.SaveCurrentUserPresetAsync(preset, targetSlotId);
-            RememberSlotName(_binding.UsbPath ?? result.Candidate.DevicePath, result.Profile.Id, result.PresetId, writtenName);
+            RememberSlotContent(_binding.UsbPath ?? result.Candidate.DevicePath, result.Profile.Id, result.PresetId, writtenName, AutoEqGitHubProfileService.FindMeasurementPath(preset));
             foreach (var line in result.TransportLog)
             {
                 AddLog($"  {line}");
@@ -3484,18 +3484,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         var selectedPreset = SelectedPreset ?? BuildEditorPresetSnapshot();
 
-        Clipboard.SetText(BuildTuningReport(selectedPreset));
-        Status = "Copied WolfEQ tuning report.";
-        AddLog(Status);
+        CopyText(BuildTuningReport(selectedPreset), "Copied the full report.");
     }
 
     private void CopyTuningCardToClipboard()
     {
         var selectedPreset = SelectedPreset ?? BuildEditorPresetSnapshot();
 
-        Clipboard.SetText(BuildTuningCard(selectedPreset));
-        Status = "Copied Reddit-ready tuning card.";
-        AddLog(Status);
+        CopyText(BuildTuningCard(selectedPreset), "Copied the summary.");
     }
 
     private string BuildTuningCard(EqPreset selectedPreset)
@@ -3658,18 +3654,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    private void EnableAllBands()
-    {
-        foreach (var band in Bands)
-        {
-            band.Enabled = true;
-        }
-
-        Status = "Enabled all bands.";
-        AddLog(Status);
-        RefreshHeadroomProperties();
-    }
-
     private void QueueEditHistoryCheckpoint()
     {
         if (_isLoadingPreset || _isRestoringEditHistory)
@@ -3816,31 +3800,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
            && left.Bands.Count == right.Bands.Count
            && left.Bands.Zip(right.Bands).All(pair => BandsMatch(pair.First, pair.Second));
 
-    private void BypassAllBands()
-    {
-        foreach (var band in Bands)
-        {
-            band.Enabled = false;
-        }
-
-        Status = "Bypassed all bands.";
-        AddLog(Status);
-        RefreshHeadroomProperties();
-    }
-
-    private void ZeroAllGains()
-    {
-        foreach (var band in Bands)
-        {
-            band.GainDb = 0;
-        }
-
-        PreampDb = 0;
-        Status = "Reset band gains and preamp.";
-        AddLog(Status);
-        RefreshHeadroomProperties();
-    }
-
     public void MoveBand(EqBand sourceBand, EqBand targetBand, bool insertAfter)
     {
         var sourceIndex = Bands.IndexOf(sourceBand);
@@ -3875,46 +3834,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         RefreshHeadroomProperties();
     }
 
-    private void SortBandsByFrequency()
-    {
-        var sortedBands = Bands
-            .OrderBy(band => band.FrequencyHz)
-            .Select((band, index) => new EqBand
-            {
-                Number = index + 1,
-                Enabled = band.Enabled,
-                FilterType = band.FilterType,
-                FrequencyHz = band.FrequencyHz,
-                GainDb = band.GainDb,
-                Q = band.Q
-            })
-            .ToList();
-
-        Bands.CollectionChanged -= BandsOnCollectionChanged;
-        foreach (var band in Bands)
-        {
-            band.PropertyChanged -= BandOnPropertyChanged;
-        }
-
-        Bands.Clear();
-        foreach (var band in sortedBands)
-        {
-            Bands.Add(band);
-        }
-
-        Bands.CollectionChanged += BandsOnCollectionChanged;
-        foreach (var band in Bands)
-        {
-            band.PropertyChanged += BandOnPropertyChanged;
-        }
-
-        Status = "Sorted bands by frequency.";
-        AddLog(Status);
-        RefreshHeadroomProperties();
-        // The handlers were detached during the rebuild, so mark the edit explicitly.
-        NotifyEditorContentEdited();
-    }
-
     private void RenumberBandsByOrder()
     {
         for (var index = 0; index < Bands.Count; index++)
@@ -3935,191 +3854,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         LibrarySelection = preset;
         if (!TrySaveProfileLibraryQuietly(out var error)) AddLog($"Could not save new preset: {error}");
         Status = "Created flat 10-band profile.";
-        AddLog(Status);
-    }
-
-    private void PrepareK13Preset()
-    {
-        var sourceBands = Bands
-            .OrderBy(band => band.FrequencyHz)
-            .Take(10)
-            .Select((band, index) => new EqBand
-            {
-                Number = index + 1,
-                Enabled = band.Enabled,
-                FilterType = band.FilterType,
-                FrequencyHz = band.FrequencyHz,
-                GainDb = band.GainDb,
-                Q = band.Q
-            })
-            .ToList();
-
-        for (var i = sourceBands.Count; i < 10; i++)
-        {
-            sourceBands.Add(new EqBand
-            {
-                Number = i + 1,
-                Enabled = false,
-                FilterType = EqFilterType.Peak,
-                FrequencyHz = 1000,
-                GainDb = 0,
-                Q = 1
-            });
-        }
-
-        var maxBoost = EqResponse.PeakDb(sourceBands);
-        var safePreamp = Math.Round(Math.Min(0, Math.Min(PreampDb, -maxBoost)), 1);
-        var prepared = new EqPreset
-        {
-            Name = $"Device Copy - {EditorContentDisplayName}",
-            Category = "Reference",
-            SourceName = $"WolfEQ {SelectedDeviceProfile.DisplayName} preparation",
-            Description = "10-band device-ready copy with sorted bands and safe headroom.",
-            PreampDb = safePreamp,
-            Bands = new ObservableCollection<EqBand>(sourceBands)
-        };
-
-        Presets.Add(prepared);
-        RefreshProfileLibrary();
-        SelectedProfileCategory = "All";
-        SelectPresetInternal(prepared);
-        EditorSession.NotifyLoadedFromLibrary();
-        Status = $"Prepared a 10-band copy for {SelectedDeviceProfile.DisplayName}.";
-        AddLog(Status);
-    }
-
-    private void SmoothK13Preset()
-    {
-        var smoothedBands = Bands
-            .OrderBy(band => band.FrequencyHz)
-            .Take(10)
-            .Select((band, index) => new EqBand
-            {
-                Number = index + 1,
-                Enabled = band.Enabled,
-                FilterType = band.FilterType is EqFilterType.LowPass or EqFilterType.HighPass or EqFilterType.AllPass
-                    ? EqFilterType.Peak
-                    : band.FilterType,
-                FrequencyHz = band.FrequencyHz,
-                GainDb = Math.Clamp(Math.Round(band.GainDb, 1), -8.0, 8.0),
-                Q = Math.Clamp(Math.Round(band.Q, 2), 0.25, 4.0)
-            })
-            .ToList();
-
-        for (var i = smoothedBands.Count; i < 10; i++)
-        {
-            smoothedBands.Add(new EqBand
-            {
-                Number = i + 1,
-                Enabled = false,
-                FilterType = EqFilterType.Peak,
-                FrequencyHz = 1000,
-                GainDb = 0,
-                Q = 1
-            });
-        }
-
-        var maxBoost = EqResponse.PeakDb(smoothedBands);
-        var safePreamp = Math.Round(Math.Min(0, Math.Min(PreampDb, -maxBoost)), 1);
-        var preset = new EqPreset
-        {
-            Name = $"Smooth Device - {EditorContentDisplayName}",
-            Category = "Reference",
-            SourceName = "WolfEQ safety smoothing",
-            Description = "Smoothed 10-band device-ready copy with safer gains, Q, and headroom.",
-            PreampDb = safePreamp,
-            Bands = new ObservableCollection<EqBand>(smoothedBands)
-        };
-
-        Presets.Add(preset);
-        RefreshProfileLibrary();
-        SelectedProfileCategory = "All";
-        SelectPresetInternal(preset);
-        EditorSession.NotifyLoadedFromLibrary();
-        Status = $"Created a smoothed copy for {SelectedDeviceProfile.DisplayName}.";
-        AddLog(Status);
-    }
-
-    private void AddBassPunchPreset() => CreateToneShapePreset(
-        "Bass Punch",
-        "Adds controlled sub-bass weight and mid-bass impact without clouding the lower mids.",
-        band => band.FrequencyHz switch
-        {
-            <= 60 => 2.0,
-            <= 120 => 1.4,
-            <= 220 => 0.6,
-            >= 300 and <= 500 => -0.3,
-            _ => 0
-        });
-
-    private void AddWarmTiltPreset() => CreateToneShapePreset(
-        "Warm Tilt",
-        "Adds a gentle low-end lift and softens upper-treble bite for relaxed music listening.",
-        band => band.FrequencyHz switch
-        {
-            <= 90 => 1.6,
-            <= 180 => 1.0,
-            >= 5500 and <= 9500 => -1.2,
-            >= 10000 => -0.7,
-            _ => 0
-        });
-
-    private void AddTrebleTamerPreset() => CreateToneShapePreset(
-        "Treble Tamer",
-        "Reduces presence/air hot spots for brighter recordings while preserving the existing bass contour.",
-        band => band.FrequencyHz switch
-        {
-            >= 2500 and < 5000 => -0.7,
-            >= 5000 and < 9000 => -1.8,
-            >= 9000 => -1.0,
-            _ => 0
-        });
-
-    private void AddGamingClarityPreset() => CreateToneShapePreset(
-        "Gaming Clarity",
-        "Keeps bass controlled, nudges footsteps/dialog presence, and trims sharp treble for Atmos gaming.",
-        band => band.FrequencyHz switch
-        {
-            <= 90 => -0.8,
-            >= 120 and <= 250 => -0.4,
-            >= 1800 and <= 3500 => 0.9,
-            >= 5000 and <= 8500 => -1.1,
-            _ => 0
-        });
-
-    private void CreateToneShapePreset(string toneName, string description, Func<EqBand, double> gainDeltaForBand)
-    {
-        // Shapes the current editor content (identical to the selected preset when one
-        // is selected, and still available when the editor holds detached device content).
-        var sourceName = EditorContentDisplayName;
-        var shapedBands = Bands.Select(band => new EqBand
-        {
-            Number = band.Number,
-            Enabled = true,
-            FilterType = band.FilterType,
-            FrequencyHz = band.FrequencyHz,
-            GainDb = Math.Clamp(Math.Round(band.GainDb + gainDeltaForBand(band), 1), -12.0, 12.0),
-            Q = band.Q
-        }).ToList();
-
-        var safePreamp = Math.Min(PreampDb, -EqResponse.PeakDb(shapedBands));
-        var preset = new EqPreset
-        {
-            Name = $"{sourceName} + {toneName}",
-            Category = "Listening",
-            SourceName = "WolfEQ tone macro",
-            Description = $"{description} Based on '{sourceName}'.",
-            IsFavorite = false,
-            PreampDb = Math.Round(Math.Min(0, safePreamp), 1),
-            Bands = new ObservableCollection<EqBand>(shapedBands)
-        };
-
-        Presets.Add(preset);
-        RefreshProfileLibrary();
-        SelectedProfileCategory = "All";
-        SelectPresetInternal(preset);
-        EditorSession.NotifyLoadedFromLibrary();
-        Status = $"Created {toneName} tone-shape profile.";
         AddLog(Status);
     }
 
@@ -4180,7 +3914,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(Bands));
         OnPropertyChanged(nameof(DeviceBandEditorTitle));
         OnPropertyChanged(nameof(BandCardWidth));
-        OnPropertyChanged(nameof(SupportsK13PresetTools));
         RefreshHeadroomProperties();
         ResetEditHistory();
         Status = $"Loaded preset: {selectedPreset.Name}";

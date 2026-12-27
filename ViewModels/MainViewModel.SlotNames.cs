@@ -53,6 +53,7 @@ public sealed partial class MainViewModel
             ValidateSlotName))?.Trim();
         if (name is null || ValidateSlotName(name) is not null) return false;
         RememberSlotName(_binding.UsbPath, SelectedDeviceProfile.Id, slot.PresetId, name);
+        if (_editorSlotId == slot.PresetId) RestoreSlotTarget(slot.PresetId, SelectedDeviceProfile.Id);
         Status = $"{slot.SlotLabel} is now called {name}.";
         AddLog(Status);
         return true;

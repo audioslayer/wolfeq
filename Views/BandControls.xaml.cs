@@ -54,7 +54,23 @@ public partial class BandControls : UserControl
     public FiioDeviceProfile? Profile { get => (FiioDeviceProfile?)GetValue(ProfileProperty); set => SetValue(ProfileProperty, value); }
     public EqBand? SelectedBand { get => (EqBand?)GetValue(SelectedBandProperty); set => SetValue(SelectedBandProperty, value); }
 
+    /// <summary>The line drawing on a view button or a tool tile.</summary>
+    public static readonly DependencyProperty IconProperty = DependencyProperty.RegisterAttached(
+        "Icon", typeof(System.Windows.Media.Geometry), typeof(BandControls));
+    public static System.Windows.Media.Geometry? GetIcon(DependencyObject element) => (System.Windows.Media.Geometry?)element.GetValue(IconProperty);
+    public static void SetIcon(DependencyObject element, System.Windows.Media.Geometry? value) => element.SetValue(IconProperty, value);
+
+    private static readonly DependencyPropertyKey HasManyBandsKey = DependencyProperty.RegisterReadOnly(
+        nameof(HasManyBands), typeof(bool), typeof(BandControls), new PropertyMetadata(false));
+    public static readonly DependencyProperty HasManyBandsProperty = HasManyBandsKey.DependencyProperty;
+    /// <summary>More bands than fit with their gain, so the closed bar shows numbers only.</summary>
+    public bool HasManyBands => (bool)GetValue(HasManyBandsProperty);
+
     public bool IsExpanded => ControlsExpander.IsExpanded;
+    /// <summary>The tools need far less height than the band views, and never a resize handle.</summary>
+    public bool ShowsTools => ToolsTab.IsSelected;
+    /// <summary>Opened, closed, or switched between the tools and a band view.</summary>
+    public event EventHandler? LayoutChanged;
 
     private readonly HashSet<EqBand> _observed = [];
     private ObservableCollection<EqBand>? _observedCollection;
@@ -66,6 +82,10 @@ public partial class BandControls : UserControl
         InitializeComponent();
         Loaded += (_, _) => ObserveBands();
         Unloaded += (_, _) => StopObserving();
+        ControlsExpander.Expanded += (_, _) => ViewChanged();
+        ControlsExpander.Collapsed += (_, _) => ViewChanged();
+        ViewTabs.SelectionChanged += (_, e) => { if (ReferenceEquals(e.OriginalSource, ViewTabs)) ViewChanged(); };
+        ViewChanged();
     }
 
     private static void BandsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -116,6 +136,7 @@ public partial class BandControls : UserControl
 
     private void UpdateSummary()
     {
+        SetValue(HasManyBandsKey, (Bands?.Count ?? 0) > 12);
         if (Summary is not null)
             Summary.Text = $"{Bands?.Count ?? 0} bands  ·  {Bands?.Count(b => b.Enabled) ?? 0} enabled";
     }
@@ -157,14 +178,34 @@ public partial class BandControls : UserControl
 
     private void ViewChoice_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is RadioButton { Tag: string index })
-            ViewTabs.SelectedIndex = int.Parse(index, CultureInfo.InvariantCulture);
-        ControlsExpander.IsExpanded = true;
+        if (sender is not RadioButton { Tag: string tag }) return;
+        var index = int.Parse(tag, CultureInfo.InvariantCulture);
+        // The open view's own button closes it again.
+        var close = ControlsExpander.IsExpanded && ViewTabs.SelectedIndex == index;
+        ViewTabs.SelectedIndex = index;
+        ControlsExpander.IsExpanded = !close;
         e.Handled = true;
     }
 
-    // The help "?" sits in the expander header; clicking it should not also fold the panel.
-    private void HelpTip_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => e.Handled = true;
+    private void ViewChanged()
+    {
+        // An open band view already shows every gain.
+        var showsBands = IsExpanded && !ShowsTools;
+        BandChips.Visibility = showsBands ? Visibility.Collapsed : Visibility.Visible;
+        Summary.Visibility = showsBands ? Visibility.Visible : Visibility.Collapsed;
+        LayoutChanged?.Invoke(this, EventArgs.Empty);
+        if (IsExpanded && IsVisible && SystemParameters.ClientAreaAnimation) SlideIn();
+    }
+
+    private void SlideIn()
+    {
+        var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+        var time = TimeSpan.FromMilliseconds(200);
+        var shift = new System.Windows.Media.TranslateTransform();
+        ViewTabs.RenderTransform = shift;
+        shift.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(18, 0, time) { EasingFunction = ease });
+        ViewTabs.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, time) { EasingFunction = ease });
+    }
 
     private void Value_KeyDown(object sender, KeyEventArgs e)
     {

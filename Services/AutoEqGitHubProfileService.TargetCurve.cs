@@ -28,6 +28,30 @@ public sealed partial class AutoEqGitHubProfileService
             : path;
     }
 
+    internal static string SourceNameFor(string measurementPath) => $"AutoEq / {measurementPath.Split('\\')[0]}";
+
+    /// <summary>A description <see cref="FindMeasurementPath"/> can read back.</summary>
+    internal static string DescribeSource(string intro, string measurementPath)
+        => $"{intro} {SourcePathPrefix}{measurementPath}{SourcePathSuffix} no device writes were sent.";
+
+    /// <summary>
+    /// The measurement for a slot known only by its name: an AutoEq preset name, or just the headphone.
+    /// Several people may have measured a headphone; oratory1990 comes first.
+    /// </summary>
+    public async Task<string?> FindMeasurementByNameAsync(string presetName, CancellationToken cancellationToken)
+        => FindMeasurementByName(await GetIndexAsync(cancellationToken), presetName);
+
+    internal static string? FindMeasurementByName(IEnumerable<AutoEqProfileIndexEntry> index, string presetName)
+    {
+        var usable = index.Where(entry => entry.HasTargetCurve).ToArray();
+        var paths = usable.Where(entry => BuildImportedProfileName(entry, "AutoEq") == presetName)
+            .Select(entry => entry.ShortPath).Distinct().Take(2).ToArray();
+        if (paths.Length > 0) return paths.Length == 1 ? paths[0] : null;
+        return usable.Where(entry => entry.Name.Equals(presetName.Trim(), StringComparison.OrdinalIgnoreCase))
+            .OrderBy(entry => entry.SourceName.Equals("oratory1990", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .Select(entry => entry.ShortPath).FirstOrDefault();
+    }
+
     internal static string BuildMeasurementUrl(string path)
     {
         var segments = path.Split('\\').Select(Uri.EscapeDataString).ToArray();

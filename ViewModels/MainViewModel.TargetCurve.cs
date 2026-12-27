@@ -13,6 +13,8 @@ namespace WolfEQ.ViewModels;
 public sealed partial class MainViewModel
 {
     private string? _targetCurvePath;
+    private string? _targetCurveLookupName;
+    private string? _targetCurveProblem;
     private ObservableCollection<EqBand>? _targetCurveBands;
     private bool _readbackKeepsTargetCurve;
     private bool _isTargetCurveShown;
@@ -23,10 +25,18 @@ public sealed partial class MainViewModel
 
     /// <summary>Replaced in tests, so none of them goes online.</summary>
     internal Func<string, CancellationToken, Task<TargetCurve>> TargetCurveDownload { get; set; } = null!;
+    internal Func<string, CancellationToken, Task<string?>> TargetCurveLookup { get; set; } = null!;
     internal Task TargetCurveLoad { get; private set; } = Task.CompletedTask;
 
-    /// <summary>True when the open preset came from an AutoEq measurement.</summary>
-    public bool CanShowTargetCurve => _targetCurvePath is not null;
+    /// <summary>True when the open EQ came from an AutoEq measurement, also when it was read back from a slot.</summary>
+    public bool CanShowTargetCurve => _targetCurvePath is not null || _targetCurveLookupName is not null;
+
+    /// <summary>Why the line is not there, shown next to the button. Null while all is well.</summary>
+    public string? TargetCurveProblem
+    {
+        get => _targetCurveProblem;
+        private set => SetField(ref _targetCurveProblem, value);
+    }
 
     /// <summary>The curve to draw, or null while hidden or still downloading.</summary>
     public TargetCurve? TargetCurve
@@ -54,18 +64,20 @@ public sealed partial class MainViewModel
     private void ShowTargetCurve(bool value)
     {
         if (!SetField(ref _isTargetCurveShown, value, nameof(IsTargetCurveShown))) return;
-        if (value) TargetCurveLoad = LoadTargetCurveAsync(_targetCurvePath!);
+        if (value) TargetCurveLoad = LoadTargetCurveAsync(_targetCurvePath, _targetCurveLookupName);
         else StopTargetCurve();
     }
 
     private void InitializeTargetCurve()
     {
         TargetCurveDownload = _githubProfileService.DownloadTargetCurveAsync;
+        TargetCurveLookup = _githubProfileService.FindMeasurementByNameAsync;
         _targetCurvePath = AutoEqGitHubProfileService.FindMeasurementPath(SelectedPreset);
         PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(SelectedPreset))
             {
+                if (SelectedPreset is not null) _editorSlotId = null;
                 if (SelectedPreset is { } preset) SetTargetCurvePath(AutoEqGitHubProfileService.FindMeasurementPath(preset));
                 else if (_readbackKeepsTargetCurve) _targetCurveBands = Bands;
                 else SetTargetCurvePath(null);
@@ -96,14 +108,16 @@ public sealed partial class MainViewModel
         if (!_readbackKeepsTargetCurve) SetTargetCurvePath(null);
     }
 
-    private void SetTargetCurvePath(string? path)
+    private void SetTargetCurvePath(string? path, string? lookupName = null)
     {
-        if (_targetCurvePath == path) return;
+        if (_targetCurvePath == path && _targetCurveLookupName == lookupName) return;
         ShowTargetCurve(false);
+        TargetCurveProblem = null;
         _targetCurvePath = path;
+        _targetCurveLookupName = lookupName;
         OnPropertyChanged(nameof(CanShowTargetCurve));
         // Left on, it follows you to the next headphone that has a measurement.
-        if (path is not null && _keepTargetCurveOn) ShowTargetCurve(true);
+        if (CanShowTargetCurve && _keepTargetCurveOn) ShowTargetCurve(true);
     }
 
     private void StopTargetCurve()
@@ -113,13 +127,26 @@ public sealed partial class MainViewModel
         TargetCurve = null;
     }
 
-    private async Task LoadTargetCurveAsync(string path)
+    private async Task LoadTargetCurveAsync(string? path, string? lookupName)
     {
         using var cts = new CancellationTokenSource();
         _targetCurveCts = cts;
+        TargetCurveProblem = null;
         string? problem = null;
         try
         {
+            if (path is null)
+            {
+                Status = "Finding the headphone on AutoEq...";
+                path = await TargetCurveLookup(lookupName!, cts.Token);
+                if (cts.IsCancellationRequested) return;
+                if (path is null) throw new InvalidOperationException($"AutoEq has no headphone called {lookupName}. Open yours from the Library.");
+                _targetCurvePath = path;
+                _targetCurveLookupName = null;
+                if (_editorSlotId is byte slotId)
+                    RememberSlotMeasurement(_binding.UsbPath, SelectedDeviceProfile.Id, slotId, path);
+            }
+
             if (!_targetCurveCache.TryGetValue(path, out var curve))
             {
                 Status = "Downloading the headphone measurement from AutoEq...";
@@ -131,6 +158,7 @@ public sealed partial class MainViewModel
             TargetCurve = curve;
             var parts = path.Split('\\');
             Status = $"Showing the EQ {parts[^1]} needs to reach its target. Measured by {parts[0]}, from AutoEq.";
+            if (lookupName is not null) ShowToolNote(Status);
         }
         catch (Exception) when (cts.IsCancellationRequested)
         {
@@ -156,6 +184,7 @@ public sealed partial class MainViewModel
         if (problem is not null)
         {
             ShowTargetCurve(false);
+            TargetCurveProblem = problem;
             Status = problem;
         }
 

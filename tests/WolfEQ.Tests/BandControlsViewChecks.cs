@@ -48,9 +48,9 @@ internal static class BandControlsViewChecks
         Assert.Equal(200, bandsRow.ActualHeight, 1);
         bandsRow.Height = new GridLength(initialBandHeight);
         Layout();
-        Assert.Equal(3, tabs.Items.Count);
+        Assert.Equal(4, tabs.Items.Count);
         Assert.Equal("_Knobs", ((TabItem)tabs.SelectedItem).Header);
-        Assert.Equal(["Knobs", "Faders", "Table"], Descendants(controls).OfType<RadioButton>().Select(b => (string)b.Content));
+        Assert.Equal(["Knobs", "Faders", "Table", "Tools"], Descendants(controls).OfType<RadioButton>().Select(b => (string)b.Content));
         tabs.SelectedIndex = 1;
         Layout();
         var first = model.Bands.OrderBy(b => b.FrequencyHz).ThenBy(b => b.Number).First();
@@ -76,7 +76,7 @@ internal static class BandControlsViewChecks
         Assert.Equal(model.SelectedDeviceProfile.MinQ, first.Q);
         Enter("Q", "1.2");
         Enter("Gain", "-3");
-        Descendants(controls).OfType<Button>().First(b => ReferenceEquals(b.DataContext, first)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Descendants(controls).OfType<Button>().First(b => b.Name != "BandChip" && ReferenceEquals(b.DataContext, first)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Same(first, graph.SelectedBand);
         var hardwareNumber = first.Number;
         Enter("Frequency", "19000");
@@ -87,7 +87,7 @@ internal static class BandControlsViewChecks
         Layout();
         Assert.Equal(hardwareNumber, first.Number);
         Assert.Equal(model.Bands.Count, graph.SelectedBandDisplayNumber);
-        Assert.Equal($"Band {model.Bands.Count}", Descendants(controls).OfType<Button>().First(b => ReferenceEquals(b.DataContext, first)).Content);
+        Assert.Equal($"Band {model.Bands.Count}", Descendants(controls).OfType<Button>().First(b => b.Name != "BandChip" && ReferenceEquals(b.DataContext, first)).Content);
         Enter("Frequency", "31");
         ordered.View.Refresh();
         Layout();
@@ -146,6 +146,29 @@ internal static class BandControlsViewChecks
         expander.IsExpanded = false;
         Layout();
         Assert.True(graph.ActualHeight > before);
+
+        // Closed, the bar shows every band with its gain, and a click selects it.
+        var chips = Descendants(controls).OfType<Button>().Where(b => b.Name == "BandChip").ToArray();
+        Assert.Equal(model.Bands.Count, chips.Length);
+        Assert.All(chips, chip => Assert.True(chip.ActualWidth > 0));
+        chips[2].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Same(chips[2].DataContext, graph.SelectedBand);
+        Assert.False(expander.IsExpanded);
+
+        // A view button opens its view, and the same button closes it. The tools leave the curve more room and need no handle.
+        RadioButton View(string name) => Descendants(controls).OfType<RadioButton>().Single(b => Equals(b.Content, name));
+        void Press(string name) { View(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Layout(); }
+        var closedHeight = graph.ActualHeight;
+        Press("Tools");
+        Assert.True(expander.IsExpanded);
+        Assert.Equal(Visibility.Collapsed, divider.Visibility);
+        Assert.True(graph.ActualHeight < closedHeight);
+        Press("Knobs");
+        Assert.Equal(Visibility.Visible, divider.Visibility);
+        Assert.True(graph.ActualHeight < closedHeight);
+        Press("Knobs");
+        Assert.False(expander.IsExpanded);
+        Assert.Equal(closedHeight, graph.ActualHeight, 1);
 
         void VerifyKnobs()
         {

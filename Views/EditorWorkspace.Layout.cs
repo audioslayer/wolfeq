@@ -7,10 +7,14 @@ public partial class EditorWorkspace
 {
     private double _expandedBandHeight = 380;
 
-    private void BandExpansionChanged(object sender, RoutedEventArgs e)
+    /// <summary>True while a band view is open. The tools take only the height they need, like the closed bar.</summary>
+    private bool IsBandViewOpen => BandPanel.IsExpanded && !BandPanel.ShowsTools;
+
+    private void UpdateBandLayout()
     {
-        if (BandPanel.IsExpanded)
+        if (IsBandViewOpen)
         {
+            WorkspaceGrid.MinHeight = 760;
             BandDivider.Visibility = Visibility.Visible;
             BandPanel.Margin = new Thickness(0, 0, 0, 12);
             BandsRow.MinHeight = 180;
@@ -20,6 +24,8 @@ public partial class EditorWorkspace
         else
         {
             if (BandsRow.Height.IsAbsolute) _expandedBandHeight = BandsRow.Height.Value;
+            // Short enough that the preamp stays in view in the smallest window.
+            WorkspaceGrid.MinHeight = 540;
             BandDivider.Visibility = Visibility.Collapsed;
             BandPanel.Margin = new Thickness(0, 12, 0, 12);
             BandsRow.MinHeight = 0;
@@ -31,7 +37,7 @@ public partial class EditorWorkspace
 
     private void ConstrainBandHeight()
     {
-        if (!BandPanel.IsExpanded || WorkspaceGrid.ActualHeight <= 0) return;
+        if (!IsBandViewOpen || WorkspaceGrid.ActualHeight <= 0) return;
         var maximum = Math.Max(180, WorkspaceGrid.ActualHeight - GraphRow.MinHeight - 12 - Math.Max(66, PreampPanel.ActualHeight));
         BandsRow.MaxHeight = maximum;
         if (BandsRow.Height.IsAbsolute && BandsRow.Height.Value > maximum)
@@ -40,6 +46,6 @@ public partial class EditorWorkspace
 
     private void BandDivider_DragCompleted(object sender, DragCompletedEventArgs e)
     {
-        if (BandPanel.IsExpanded) _expandedBandHeight = BandsRow.ActualHeight;
+        if (IsBandViewOpen) _expandedBandHeight = BandsRow.ActualHeight;
     }
 }
