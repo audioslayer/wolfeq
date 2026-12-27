@@ -1,6 +1,6 @@
 # Device product images
 
-Original manufacturer navigation thumbnails downloaded from [FiiO](https://www.fiio.com/k13r2r) on 2026-09-19. Images are bundled unchanged for offline device identification. Product imagery belongs to its respective owner.
+Original manufacturer navigation thumbnails downloaded from [FiiO](https://www.fiio.com/k13r2r) on 2026-09-19. Images are resized to at most 300 px and palette-compressed, and bundled for offline device identification. Product imagery belongs to its respective owner.
 
 | Device profile | Source |
 | --- | --- |

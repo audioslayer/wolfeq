@@ -98,7 +98,7 @@ public sealed partial class FiioK13DeviceService
     private static void AppendFiioUsbDevices(StringBuilder report)
     {
         report.AppendLine();
-        report.AppendLine("Build: K15 test round 6");
+        report.AppendLine("Build: K15 test round 7");
         report.AppendLine("FiiO USB devices (registry):");
         try
         {
