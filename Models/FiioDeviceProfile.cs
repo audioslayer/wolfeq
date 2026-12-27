@@ -825,7 +825,7 @@ public static class FiioDeviceProfiles
         ProductNameAliases = ["FIIO K15", "K15"],
         IsVerified = false,
         UsesFiioSerial = true,
-        ImageId = "fiio-generic"
+        ImageId = null
     };
 
     public static IReadOnlyList<FiioDeviceProfile> All { get; } =
