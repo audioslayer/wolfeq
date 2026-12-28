@@ -2782,7 +2782,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     }
 
     /// <summary>The editor content's display name, also usable while detached from the library.</summary>
-    private string EditorContentDisplayName => SelectedPreset?.Name ?? $"From {LoadedSlotDeviceName}";
+    private string EditorContentDisplayName => SelectedPreset?.Name ?? EditorSlotEqName ?? $"From {LoadedSlotDeviceName}";
 
     /// <summary>Plain name of the slot the detached editor content came from (e.g. "USER 2").</summary>
     private string LoadedSlotDeviceName
@@ -4303,9 +4303,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private static string BuildLiveDeviceEqSyncSuccessText(bool syncedPreamp, int syncedBands)
         => (syncedPreamp, syncedBands) switch
         {
-            (true, > 0) => $"Saved preamp and {syncedBands} band(s) to device",
-            (true, 0) => "Saved preamp to device",
-            (false, > 0) => $"Saved {syncedBands} band(s) to device",
+            (true, > 0) => $"Sent preamp and {syncedBands} band(s) to device",
+            (true, 0) => "Sent preamp to device",
+            (false, > 0) => $"Sent {syncedBands} band(s) to device",
             _ => "Live sync ready"
         };
 

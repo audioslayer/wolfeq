@@ -37,9 +37,6 @@ Don't want to start from scratch? Search for your headphones, open a preset, and
 
 ## New in 1.2
 
-> [!NOTE]
-> 1.2 is almost ready. The latest download is still 1.1, so the features below are not in it yet.
-
 | See your target | Preview before you open |
 | --- | --- |
 | <img src="docs/images/target-1.2.png" alt="The EQ curve drawn over the line the headphone needs to reach its target" /> | <img src="docs/images/library-1.2.png" alt="The preset library with a target line in the preview" /> |

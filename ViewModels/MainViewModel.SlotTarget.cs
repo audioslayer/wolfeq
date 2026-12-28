@@ -13,6 +13,11 @@ public sealed partial class MainViewModel
     /// <summary>The slot the detached editor content was read from.</summary>
     private byte? _editorSlotId;
 
+    /// <summary>The name you gave the slot the open EQ was read from, or null if it has none.</summary>
+    private string? EditorSlotEqName
+        => _editorSlotId is byte id && DeviceUserPresets.FirstOrDefault(option => option.PresetId == id)?.LocalEqName is { } name
+           && !string.IsNullOrWhiteSpace(name) ? name : null;
+
     private void RememberSlotContent(string? devicePath, string profileId, byte slotId, string? name, string? measurementPath)
     {
         if (name is not null) RememberSlotName(devicePath, profileId, slotId, name);
@@ -36,8 +41,7 @@ public sealed partial class MainViewModel
     private string? NameForWrittenEditor(EqPreset preset, byte targetSlotId)
     {
         if (SelectedPreset is not null) return preset.Name;
-        var name = DeviceUserPresets.FirstOrDefault(option => option.PresetId == _editorSlotId)?.LocalEqName;
-        return !string.IsNullOrWhiteSpace(name) ? name : targetSlotId == _editorSlotId ? null : preset.Name;
+        return EditorSlotEqName is { } name ? name : targetSlotId == _editorSlotId ? null : preset.Name;
     }
 
     /// <summary>Call once a slot's EQ fills the editor. Finds its headphone unless the open one still applies.</summary>

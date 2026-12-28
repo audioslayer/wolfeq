@@ -273,6 +273,6 @@ public sealed class InverseBooleanConverter : IValueConverter
 public sealed class ReferenceFaderHeightConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-        => value is double height && double.IsFinite(height) ? Math.Clamp(height - 326, 64, 900) : 100d;
+        => value is double height && double.IsFinite(height) ? Math.Clamp(height - 300, 64, 900) : 100d;
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
 }

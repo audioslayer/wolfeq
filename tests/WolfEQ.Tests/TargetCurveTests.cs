@@ -195,6 +195,7 @@ public sealed class TargetCurveTests
         Assert.NotNull(restarted.TargetCurve);
         // Writing it back keeps the slot's own name, not "From USER 1".
         Assert.Equal("My One", Invoke(restarted, "NameForWrittenEditor", EqPreset.AnandaMusic(), slot));
+        Assert.Equal("My One", restarted.SuggestedLibraryName);
 
         // Another EQ in the slot forgets the headphone.
         Invoke(first, "RememberSlotContent", usb, first.SelectedDeviceProfile.Id, slot, "From USER 1", null);
