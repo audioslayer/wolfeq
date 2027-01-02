@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -69,8 +70,21 @@ public partial class EditorWorkspace
         { System.Diagnostics.Trace.TraceWarning($"Could not save spectrum preference: {ex.Message}"); }
         UpdateSpectrumMonitoring();
     }
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
+    // Window.IsActive can stay true behind a fullscreen game, which kept the graph drawing at 60 fps.
+    private static bool IsAppInFront()
+    {
+        GetWindowThreadProcessId(GetForegroundWindow(), out var processId);
+        return processId == (uint)Environment.ProcessId;
+    }
+
     private bool IsSpectrumOnScreen()
     {
+        if (!IsAppInFront()) return false;
         if (!IsLoaded || !Graph.IsVisible || _spectrumWindow is not { IsVisible: true, IsActive: true }
             || _spectrumWindow.WindowState == WindowState.Minimized || Graph.ActualWidth <= 0 || Graph.ActualHeight <= 0) return false;
         // WPF IsVisible alone stays true when a ScrollViewer clips the graph away.

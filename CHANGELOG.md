@@ -3,6 +3,7 @@
 ## Unreleased
 
 - 🤝 **Works next to Amp Up** — WolfEQ now shares the K13's Bluetooth connection, so its light colors and input switching keep working while Amp Up plays the K13's lights to music. While Amp Up syncs the lights, its colors replace the ones from WolfEQ.
+- 🔋 **No work behind a game** — The live spectrum could keep running while a fullscreen game was in front. It now really pauses until you come back to WolfEQ.
 
 ## v1.2.0 — FiiO K15, and KA15 in both UAC modes
 
