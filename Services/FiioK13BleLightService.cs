@@ -903,7 +903,17 @@ public sealed class FiioK13BleLightService
 
             if (services.Status == GattCommunicationStatus.Success && services.Services.Count > 0)
             {
-                return services.Services[0];
+                var service = services.Services[0];
+
+                // Without this Windows gives the service to one app at a time, and Amp Up may be using the lights too.
+                var open = await service.OpenAsync(GattSharingMode.SharedReadAndWrite);
+                if (open is GattOpenStatus.Success or GattOpenStatus.AlreadyOpened)
+                {
+                    return service;
+                }
+
+                transportLog.Add($"BLE service could not be shared with other apps: {open}.");
+                service.Dispose();
             }
 
             await Task.Delay(250, cancellationToken).ConfigureAwait(false);
