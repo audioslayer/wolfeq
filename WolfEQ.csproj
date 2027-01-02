@@ -8,9 +8,9 @@
     <ApplicationIcon>Assets\icon\wolfeq.ico</ApplicationIcon>
     <AssemblyName>WolfEQ</AssemblyName>
     <RootNamespace>WolfEQ</RootNamespace>
-    <Version>1.2.0</Version>
-    <AssemblyVersion>1.2.0.0</AssemblyVersion>
-    <FileVersion>1.2.0.0</FileVersion>
+    <Version>1.2.1</Version>
+    <AssemblyVersion>1.2.1.0</AssemblyVersion>
+    <FileVersion>1.2.1.0</FileVersion>
     <!-- Pinned Equalizer APO installer (KTD14). Keep in sync with build-installer.bat and
          ApoProcessLauncher.PinnedInstallerFileName; a test checks all three agree. -->
     <EqualizerApoInstallerFileName>EqualizerAPO-x64-1.4.2.exe</EqualizerApoInstallerFileName>
